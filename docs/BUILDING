@@ -1,45 +1,50 @@
 Documents things to know regarding how the project is built and configured:
 
-1.0:  LSP integration are enabled by default and cannot be user manipulated at the moment
-2.0:  There are two LSP integrations, one is `{CMAKE_CURRENT_BINARY_DIR}/compile_flags.txt`
-      and another one is `{CMAKE_CURRENT_BINARY_DIR}/compile_commands.json`
-2.5:  The former is for `swift` and the later is for `C`, the codebase is mostly a mix of
-      both language. Rust was also introduced later in `lib/web` to pack static assets to
-      `rodata` as it has native support for it.
-3.0:  Always use `meson` (`-G Ninja` flag) as the build backend because CMAKE's `make`
-      backend does not yet support swift integration.
-4.0:  `-DCMAKE_BUILD_TYPE` flag with value of "Debug", "RelWithDebInfo", or "Release" is
-      supported and is used to determine the optimization level and if the executable be
-      stripped.
-5.0:  Everything under `lib/` is statically linked with the application and MUST be
-      statically linked as per project guidelines. Standard system libraries (ssl, crypto)
-      may be dynamically linked. Swift standard library is NOT consider "Standard System
-      library" and is thus statically linked.
-5.1:  Usage of `Foundation` is not necessarily restricted, however it is maintained so
-      that it is only used only if it absolutely must be, so far there is not an absolute
-      need for it and therefore hasn't been used. C based light weight alternatives are used.
-6.0:  CMAKE does NOT manage dependencies under `web/lib` so after configuring cmake, make
-      sure to run `npm ci --prefix ./lib/web` once to install npm dependencies required to
-      transpile web assets which are then packed to `rodata` by rust, `web/lib` uses `make`,
-      after installing deps, a simple `make all` transpiles the high level source code into
-      browser compatible JavaScript code under `web/lib/dist`.
-6.1:  You needn't run `make all` manually `cmake --build build` does it anyways.
-7.0:  LSP integration file must remain separate as using one for both and trip the LSP server.
-7.1:  A `.clangd` file in project root, configures the LSP to use the `compile_commands.json`
-      file under `build/` directory, if you used a different directory when configuring `cmake`
-      make sure to update your local `.clangd` file as well. It is not yet migrated to be a
-      `.clangd.in` file to generate the `.clangd` file dynamically and kept simple.
-7.2:  A symlink pointing at `build/compile_flags.txt` is present in the project root for swift's
-      LSP, same as `clangd`, if you used a different build directory during configuration of
-      CMAKE, make sure to delete the symlink and relink to the correct file under your local
-      environment.
-8.0:  The rust code under `lib/web` includes a `build.rs` which is used to probe the files
-      that needs to be packed into `rodata` at compile time.
-8.1:  `assets.rs` is generated with file index from the probed data.
-8.2:  `web/lib/bundler.rs` finally does the actual packing of all the indexed files.
-8.3:  A header file at `web/lib/bundler.h` provides the API to access the contents of the files
-      in C or Swift.
-9.0:  `module.modulemap.in` in the project root is used to provide Swift access to C APIs
-      through simple import statements, it includes multiple modules with different headers.
-
-
+1.0:  LSP integration is enabled by default and cannot be disabled via CMake options at
+      the moment.
+2.0:  There are two separate LSP config files generated in the build directory:
+      `{CMAKE_CURRENT_BINARY_DIR}/compile_flags.txt` and
+      `{CMAKE_CURRENT_BINARY_DIR}/compile_commands.json`.
+2.5:  The former is for Swift (SourceKit-LSP) and the latter is for C (clangd). The
+      codebase is primarily a Swift/C hybrid, with Rust in `lib/web` to pack static
+      web assets into `.rodata` at compile time.
+3.0:  Always use `Ninja` (`-G Ninja` flag) as the CMake generator because CMake's
+      `Unix Makefiles` backend does not support Swift integration.
+4.0:  `-DCMAKE_BUILD_TYPE` supports `Debug`, `RelWithDebInfo`, and `Release` to control
+      optimization levels (`-O`), debug info (`-g` / `-gnone`), dead-code stripping
+      (`--gc-sections`), and symbol stripping (`-s`). Linking uses `lld` (`-use-ld=lld`).
+5.0:  Everything under `lib/` is statically linked into the application and MUST remain
+      statically linked per project guidelines. Standard system libraries (`glibc`, `libm`,
+      `libssl`, `libcrypto`, etc.) remain dynamically linked.
+5.1:  The Swift standard library is NOT considered a standard system library and is
+      statically linked via `-static-stdlib` (requires `swift-lang-static` on Fedora).
+5.2:  The codebase is written to remain Embedded Swift compatible (no existentials, no
+      runtime reflection, no `Foundation`). `-enable-experimental-feature Embedded` is
+      temporarily deferred in `CMakeLists.txt` until Embedded Swift supports parameter
+      packs (variadic generics). Until then:
+      - `-wmo` is scoped to `Release` builds (Embedded Swift requires `-wmo` for all builds).
+      - `swiftUnicodeDataTables` is commented out because `-static-stdlib` already bundles
+        the Unicode tables.
+5.3:  Usage of `Foundation` is strictly banned; lightweight C-based alternatives such as
+      `cutil`, `fio-stl`, etc. are used instead.
+6.0:  CMake does NOT manage npm dependencies under `lib/web`. Before or after configuring
+      CMake, run `npm ci --prefix ./lib/web` once to install the dependencies required to
+      transpile frontend assets into `lib/web/dist`.
+6.1:  `lib/web` uses a `Makefile` invoked automatically during `cmake --build build`, so
+      you do not need to run `make` manually.
+7.0:  The Swift and C LSP files must remain separate; sharing `compile_commands.json`
+      causes `clangd` to choke on `swiftc` entries. CMake runs `jq` via the `SanitizeLSP`
+      target to scrub `.swift` entries from `compile_commands.json`.
+7.1:  A `.clangd` file in the project root points `clangd` to `build/compile_commands.json`.
+      If you use a different build directory, update `.clangd` accordingly.
+7.2:  A symlink at the project root points to `build/compile_flags.txt` for SourceKit-LSP.
+      If you use a different build directory, update the symlink to match.
+8.0:  The Rust bundler under `lib/web` uses `build.rs` to probe the transpiled files in
+      `lib/web/dist` that need to be packed into `.rodata` at compile time.
+8.1:  `assets.rs` is generated with the file index from the probed assets.
+8.2:  `lib/web/bundler.rs` compiles into `libweb_bundler.a` and packs all indexed files
+      into `.rodata`.
+8.3:  `lib/web/bundler.h` exposes the C ABI used by C and Swift to read the embedded assets.
+9.0:  `module.modulemap.in` in the project root is configured by CMake into
+      `build/module.modulemap` to expose C headers (`cutil`, `facil.io`, `Shim`,
+      `EmbeddedGlibc`, etc.) to Swift as modules.

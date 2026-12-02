@@ -1,102 +1,144 @@
-# Ζaimu
+# Zaimu
+
+`Zaimu` is a self-hosted personal finance platform currently undergoing a complete ground-up overhaul. Moving beyond a simple automated ledger, it unifies expense tracking, investment monitoring, financial planning, and brokerage integration into a single lightweight native binary.
+
+---
+
+## Architectural Vision
+
+Managing personal finances usually ends up fragmented across bank statements, broker dashboards, and ad-hoc spreadsheets. `Zaimu` consolidates these into one self-hosted system with zero third-party cloud lock-in:
+
+- **Automated Ledger:** Parses bank emails to maintain an up-to-date personal ledger with zero manual entry.
+- **Investments & Portfolio Tracking:** Monitors stock market and mutual fund holdings alongside day-to-day cash flow.
+- **Financial Organization & Planning:** Handles budget allocation, savings projections, and structured planning—replacing manual spreadsheets.
+- **Zerodha Integration:** Connects directly with the Zerodha API to interact with and track brokerage account activity.
+- **Minimal Resource Footprint:** Built as a Foundation-free Swift and C hybrid powered by the `facil.io` event engine, with frontend assets packed directly into `.rodata` via Rust.
+
+---
+
+## Current Status
+
+The codebase is in active bring-up following the rewrite from Go to Swift/C/Rust:
+
+- Established the C-to-Swift FFI boundary (`cutil`, `facil.io`, custom `Shim`).
+- Built the embedded-compatible logging subsystem and `printf`-compatible `Cutil.String` formatting layer.
+- Integrated the Rust `web_bundler` to embed transpiled frontend assets into `.rodata`.
+- Core finance modules (email ledger ingestion, investment tracking, budget/projection models, and Zerodha API integration) are under active development.
+
+> [!NOTE]
+> The codebase is written to remain **Embedded Swift**–compatible (no existentials, no runtime reflection, no `Foundation`). `-enable-experimental-feature Embedded` is temporarily deferred in `CMakeLists.txt` until Embedded Swift supports parameter packs; in the meantime, the Swift standard library is statically linked (`-static-stdlib`).
 
 > [!WARNING]
-> Stale information, not updated for the re-write yet.
-
-Zaimu is a self-hosted finance tracker that parses bank emails and turns them into a clean personal ledger with zero manual entry.
-
-This project is optimized for performance, portability, and developer experience, using a clean architecture with declarative metadata and zero server-side JavaScript dependencies.
+> **Unconventional stack ahead.** This codebase mixes multiple languages for specific reasons:
+> - **Rust** to pack web assets directly into `.rodata` at compile time
+> - **Swift** for expressive syntax and straightforward memory management
+> - **C** (`facil.io`, `cutil`) to avoid `Foundation` and runtime bloat
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
-```
+```text
 .
-├── api             # Backend API handlers
-├── assets          # Static assets (images, icons)
-├── bin             # Final built Go binary
-├── client          # Frontend React project (Bun + TypeScript)
-├── cmd             # Go server entry point
-├── config          # JSON-based configuration (server, client, metadata)
-├── logger          # Logging utility
-├── middleware      # Custom middleware (logger, crash recovery, etc.)
-├── parser          # HTML head metadata parser
-├── types           # Shared Go types
-├── util            # Utility helpers
+├── CMakeLists.txt       # Build, linking, and dual LSP generation
+├── module.modulemap.in  # C-to-Swift module definitions
+├── docs/                # Documentation and architecture notes
+├── lib/
+│   ├── cutil/           # C utility library
+│   ├── fio/             # facil.io HTTP/event engine
+│   ├── Jason/           # Swift JSON library
+│   └── web/             # Frontend assets + Rust .rodata bundler
+└── src/
+    ├── main.swift       # Entry point
+    ├── server.c         # facil.io HTTP server glue
+    ├── parser.c         # Low-level parsing helpers
+    ├── router.swift     # Request router
+    ├── routes.swift     # Route registration
+    ├── shim.swift       # Cutil.String bridging & printf formatting
+    ├── logger.swift     # Thread-safe rotating logger
+    ├── handler/         # API, auth, and web handlers
+    └── util/            # Shared utilities
 ```
 
 ---
 
-## 🧠 Features
+## Build & Development
 
-- ✅ **Pure Go HTTP server**
-- ⚡ **React + Bun frontend** 
-- 📦 **Portable binary** deployment 
-- 🔧 **Configurable via JSON**
-- 🌍 **Cloudflare Tunnel | AWS EC2 | Any VPS With Linux** / Let’s Encrypt TLS-ready
+### 1. Install Dependencies
 
----
-
-## 🛠 Development Setup
-
-### Backend (Go)
-```bash
-make dev
-```
-
----
-
-## 🧩 Metadata System 
-
-Head `<title>`, `<meta>`, and `<link>` tags are defined per route using a single config file:
-
-> `config/static.route.json`
-
-- Global tags (wildcard path `"*"`).
-- Merged with per-route overrides at runtime and build.
-
----
-
-## 📦 Production Build
-
-To generate a `.tar.gz` archive containing everything needed to deploy:
+Install the required system packages and toolchains (Fedora example):
 
 ```bash
-make archive_prod
+sudo dnf install -y \
+    glibc-devel \
+    swift-lang \
+    swift-lang-static \
+    clang \
+    lld \
+    cmake \
+    ninja-build \
+    openssl-devel \
+    jq \
+    rust \
+    nodejs
 ```
 
-This includes:
-- `bin/`
-- `config/`
-- `LICENSE`
-- `README.md`
-
----
-
-## 🚀 Deploying
-
-Extract the archive and run the binary:
+Install the standalone Tailwind CSS CLI binary into your `$PATH`:
 
 ```bash
-tar -xzf archive_prod.tar.gz
-./bin/Ζaimu-1.x.x
+ARCH=$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')
+sudo curl -fsSL "[https://github.com/tailwindlabs/tailwindcss/releases/latest/download/tailwindcss-linux-$](https://github.com/tailwindlabs/tailwindcss/releases/latest/download/tailwindcss-linux-$){ARCH}" -o /usr/local/bin/tailwindcss
+sudo chmod +x /usr/local/bin/tailwindcss
 ```
 
-Optional:
-- Add a `systemd` service
-- Use `certbot` for TLS
-- Serve via Cloudflare Tunnel
+### 2. Configure & Build
+
+```bash
+git clone --recurse-submodules https://git.jelius.dev/jelius-sama/Zaimu.git
+cd Zaimu
+
+# Install frontend dependencies (managed outside CMake)
+npm ci --prefix ./lib/web
+
+# Configure with CMake + Ninja (Debug, RelWithDebInfo, or Release)
+cmake -B build -DCMAKE_BUILD_TYPE=Debug -G Ninja
+
+# Build web assets, Rust bundler, and the Zaimu executable
+cmake --build build
+```
+
+For a stripped, optimized production binary:
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -G Ninja
+cmake --build build
+```
+
+All dependencies under `lib/` and the Swift standard library are statically linked into the executable; only standard system libraries (`glibc`, `libm`, `libssl`, `libcrypto`, etc.) remain dynamically linked.
+
+### 3. Run
+
+```bash
+./build/Zaimu
+```
+
+### 4. LSP Setup
+
+CMake automatically generates separate LSP configs inside `build/` to avoid tripping either language server:
+
+* **SourceKit-LSP (Swift):** `build/compile_flags.txt` (symlinked at the project root)
+* **clangd (C):** `build/compile_commands.json` (Swift entries scrubbed via `jq`, referenced by `.clangd`)
+
+See [`docs/BUILDING`](./docs/BUILDING) for detailed build and toolchain conventions.
 
 ---
 
-## 📜 License
+## License
 
-GPL-3.0-or-later — See [LICENSE](./LICENSE)
+This project is free software; you can redistribute it and/or modify it under the terms of the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`). See [LICENSE](./LICENSE) for details.
 
 ---
 
-## ✨ Author
+## Author
 
 [Jelius Basumatary](https://jelius.dev) — Software Developer
-
