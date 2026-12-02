@@ -1,0 +1,21 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "strict": true,
+        "jsx": "preserve",
+        "jsxImportSource": "@solidjs/web",
+        "noEmit": true,
+        "skipLibCheck": true
+    },
+    "include": [
+        "main.tsx",
+        "pages/**/*.tsx"
+    ],
+    "exclude": [
+        "node_modules",
+        "build",
+        "dist"
+    ]
+}

@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
+
+cmake_minimum_required(VERSION 3.29)
+project(Zaimu LANGUAGES Swift C)
+
+set(TARGET_NAME "Zaimu")
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+find_package(OpenSSL REQUIRED)
+find_package(Threads REQUIRED)
+find_program(RUSTC_EXECUTABLE rustc REQUIRED)
+find_program(MAKE_EXECUTABLE make REQUIRED)
+
+# C Utilities library
+add_subdirectory(lib/cutil EXCLUDE_FROM_ALL)
+set(CUTIL_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/lib/cutil/include")
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/module.modulemap.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/module.modulemap"
+    @ONLY
+)
+
+# Web Asset & Rust Bundler (delegated to lib/web/Makefile)
+set(WEB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/web")
+set(WEB_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/web_gen")
+set(BUNDLER_LIB "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}web_bundler${CMAKE_STATIC_LIBRARY_SUFFIX}")
+
+add_custom_target(web_bundler_build
+    BYPRODUCTS "${BUNDLER_LIB}"
+    COMMAND "${MAKE_EXECUTABLE}" -C "${WEB_DIR}" bundler
+        "RUSTC=${RUSTC_EXECUTABLE}"
+        "OUT_DIR=${WEB_GEN_DIR}"
+        "BUNDLER_LIB=${BUNDLER_LIB}"
+    COMMENT "Checking web assets and Rust bundler"
+    VERBATIM
+)
+
+add_library(web_bundler STATIC IMPORTED GLOBAL)
+set_target_properties(web_bundler PROPERTIES
+    IMPORTED_LOCATION "${BUNDLER_LIB}"
+    INTERFACE_INCLUDE_DIRECTORIES "${WEB_DIR}"
+)
+add_dependencies(web_bundler web_bundler_build)
+
+# Main Executable
+file(GLOB_RECURSE JasonSources CONFIGURE_DEPENDS "lib/Jason/*.swift")
+add_executable(${TARGET_NAME}
+    src/main.swift
+    src/server.c
+    src/router.swift
+    src/routes.swift
+    src/parser.c
+    src/shim.swift
+    src/logger.swift
+    src/handler/handler.swift
+    src/handler/test/test.swift
+    src/handler/auth/auth.swift
+    src/handler/auth/signin.swift
+    src/handler/auth/pow.swift
+    src/handler/auth/otp.swift
+    src/handler/web/web.swift
+    src/util/json.swift
+    ${JasonSources}
+)
+
+target_include_directories(${TARGET_NAME} SYSTEM PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/fio"
+)
+
+target_include_directories(${TARGET_NAME} BEFORE PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+
+file(REAL_PATH "${CMAKE_Swift_COMPILER}" SWIFT_REAL_COMPILER)
+get_filename_component(SWIFT_BIN_DIR "${SWIFT_REAL_COMPILER}" DIRECTORY)
+get_filename_component(SWIFT_PREFIX_DIR "${SWIFT_BIN_DIR}" DIRECTORY)
+
+find_library(SWIFT_UNICODE_TABLES
+    NAMES swiftUnicodeDataTables
+    PATHS
+        "${SWIFT_PREFIX_DIR}/lib/swift/embedded/${CMAKE_SYSTEM_PROCESSOR}-unknown-linux-gnu"
+        "${SWIFT_PREFIX_DIR}/lib/swift/embedded/${CMAKE_SYSTEM_PROCESSOR}"
+        "/usr/lib/swift/embedded/${CMAKE_SYSTEM_PROCESSOR}-unknown-linux-gnu"
+        "/usr/lib/swift/embedded/${CMAKE_SYSTEM_PROCESSOR}"
+    REQUIRED
+)
+
+# Single source of truth for flags shared between swiftc and SourceKit-LSP
+set(SWIFT_SHARED_FLAGS
+    "-enable-experimental-feature" "Embedded"
+    "-index-store-path" "${CMAKE_CURRENT_BINARY_DIR}/.index"
+    "-Xcc" "-D_GNU_SOURCE"
+    "-Xcc" "-I${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "-Xcc" "-I${CUTIL_INCLUDE_DIR}"
+    "-Xcc" "-fmodule-map-file=${CMAKE_CURRENT_BINARY_DIR}/module.modulemap"
+)
+string(JOIN " " SWIFT_SHARED_FLAGS_SHELL ${SWIFT_SHARED_FLAGS})
+
+target_compile_options(${TARGET_NAME} PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:-parse-as-library>"
+    "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"
+    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Release>>>:-g>"       # Debug or RelWithDebInfo build
+    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:-O>"         # Release or RelWithDebInfo build
+    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"          # Release build
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:${SWIFT_SHARED_FLAGS_SHELL}>"
+)
+
+target_link_options(${TARGET_NAME} PRIVATE
+    "SHELL:-enable-experimental-feature Embedded"
+    -use-ld=lld
+    "SHELL:$<$<CONFIG:Release>:-Xlinker --gc-sections>"
+    "SHELL:$<$<CONFIG:Release>:-Xlinker -s>"
+)
+
+target_link_libraries(${TARGET_NAME} PRIVATE
+    cutil
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    web_bundler
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
+    ${SWIFT_UNICODE_TABLES}
+    m
+)
+
+# LSP Integration (SourceKit-LSP & clangd)
+set(SWIFT_SOURCES "$<FILTER:$<TARGET_PROPERTY:${TARGET_NAME},SOURCES>,INCLUDE,\\.swift$>")
+set(SWIFT_SOURCES_JOINED "$<JOIN:${SWIFT_SOURCES},\n>")
+
+set(LSP_FLAGS_LIST
+    "-working-directory"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "-module-name"
+    "${TARGET_NAME}"
+    ${SWIFT_SHARED_FLAGS}
+)
+string(JOIN "\n" LSP_FLAGS_CONTENT ${LSP_FLAGS_LIST})
+
+file(GENERATE
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/compile_flags.txt"
+    CONTENT "${LSP_FLAGS_CONTENT}\n${SWIFT_SOURCES_JOINED}\n"
+)
+
+# clangd fails if it parses swiftc entries in compile_commands.json
+find_program(JQ_BIN jq)
+if(JQ_BIN)
+    add_custom_target(SanitizeLSP ALL
+        COMMAND "${JQ_BIN}" "map(select(.file | endswith(\".swift\") | not))" compile_commands.json > cc_clean.json
+        COMMAND "${CMAKE_COMMAND}" -E rename cc_clean.json compile_commands.json
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        COMMENT "Scrubbing Swift entries from compile_commands.json for clangd"
+        VERBATIM
+    )
+    add_dependencies(${TARGET_NAME} SanitizeLSP)
+else()
+    message(WARNING "jq is required to sanitize compile_commands.json for clangd.")
+endif()
