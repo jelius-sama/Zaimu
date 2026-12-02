@@ -15,361 +15,548 @@ extension String: Loggable {
 
 extension String: @retroactive Hashable {
     public static func == (lhs: String, rhs: String) -> Bool {
-        return withUnsafePointer(to: lhs) { l in
+        withUnsafePointer(to: lhs) { l in
             withUnsafePointer(to: rhs) { r in
-                string.equals(UnsafeMutablePointer(mutating: l), UnsafeMutablePointer(mutating: r))
+                string.equals(
+                    UnsafeMutablePointer(mutating: l),
+                    UnsafeMutablePointer(mutating: r)
+                )
             }
         }
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(self.len)
-        if let data = self.data, self.len > 0 {
-            let buffer = UnsafeRawBufferPointer(start: data, count: Int(self.len))
-            hasher.combine(bytes: buffer)
+        hasher.combine(len)
+        if let data, len > 0 {
+            hasher.combine(bytes: UnsafeRawBufferPointer(start: data, count: Int(len)))
         }
     }
 
     static func into(_ str: String) -> Swift.String {
-        guard let data = str.data, str.len > 0 else {
-            return ""
-        }
+        guard let data = str.data, str.len > 0 else { return "" }
         let buffer = UnsafeRawBufferPointer(start: data, count: Int(str.len))
         return Swift.String(decoding: buffer, as: UTF8.self)
     }
 }
 
+// representation of a printf argument
+enum PrintfArg {
+    case signed(Int64)
+    case unsigned(UInt64)
+    case float(Double)
+    case cString(Optional<UnsafePointer<CChar>>)
+    case cutilString(String)
+    case swiftString(Swift.String)
+    case pointer(Optional<UnsafeRawPointer>)
+    case char(UInt32)
+
+    var asInt: Int {
+        switch self {
+        case .signed(let v): Int(v)
+        case .unsigned(let v): Int(v)
+        case .char(let v): Int(v)
+        default: 0
+        }
+    }
+}
+
 protocol CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String)
+    var printfArg: PrintfArg { get }
 }
 
-extension String: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append(String.into(self))
+extension String: CutilFormatArg { var printfArg: PrintfArg { .cutilString(self) } }
+extension Swift.String: CutilFormatArg { var printfArg: PrintfArg { .swiftString(self) } }
+extension Int: CutilFormatArg { var printfArg: PrintfArg { .signed(Int64(self)) } }
+extension Int8: CutilFormatArg { var printfArg: PrintfArg { .signed(Int64(self)) } }
+extension Int16: CutilFormatArg { var printfArg: PrintfArg { .signed(Int64(self)) } }
+extension Int32: CutilFormatArg { var printfArg: PrintfArg { .signed(Int64(self)) } }
+extension Int64: CutilFormatArg { var printfArg: PrintfArg { .signed(self) } }
+extension UInt: CutilFormatArg { var printfArg: PrintfArg { .unsigned(UInt64(self)) } }
+extension UInt8: CutilFormatArg { var printfArg: PrintfArg { .unsigned(UInt64(self)) } }
+extension UInt16: CutilFormatArg { var printfArg: PrintfArg { .unsigned(UInt64(self)) } }
+extension UInt32: CutilFormatArg { var printfArg: PrintfArg { .unsigned(UInt64(self)) } }
+extension UInt64: CutilFormatArg { var printfArg: PrintfArg { .unsigned(self) } }
+extension Double: CutilFormatArg { var printfArg: PrintfArg { .float(self) } }
+extension Float: CutilFormatArg { var printfArg: PrintfArg { .float(Double(self)) } }
+extension Bool: CutilFormatArg { var printfArg: PrintfArg { .signed(self ? 1 : 0) } }
+extension Character: CutilFormatArg {
+    var printfArg: PrintfArg { .char(unicodeScalars.first?.value ?? 0) }
+}
+extension UnicodeScalar: CutilFormatArg { var printfArg: PrintfArg { .char(value) } }
+
+extension UnsafePointer: CutilFormatArg {
+    var printfArg: PrintfArg {
+        if Pointee.self == CChar.self {
+            return .cString(UnsafeRawPointer(self).assumingMemoryBound(to: CChar.self))
+        }
+        return .pointer(UnsafeRawPointer(self))
     }
 }
 
-extension Swift.String: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append(self)
+extension UnsafeMutablePointer: CutilFormatArg {
+    var printfArg: PrintfArg {
+        if Pointee.self == CChar.self {
+            return .cString(UnsafeRawPointer(self).assumingMemoryBound(to: CChar.self))
+        }
+        return .pointer(UnsafeRawPointer(self))
     }
 }
 
-extension Int: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
+extension UnsafeRawPointer: CutilFormatArg { var printfArg: PrintfArg { .pointer(self) } }
+extension UnsafeMutableRawPointer: CutilFormatArg { var printfArg: PrintfArg { .pointer(self) } }
+
+extension Optional: CutilFormatArg where Wrapped: CutilFormatArg {
+    var printfArg: PrintfArg {
+        switch self {
+        case .some(let value): value.printfArg
+        case .none: .cString(nil)
+        }
     }
 }
 
-extension Int32: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
+extension cutil_string_namespace {
+    private func format<each T: CutilFormatArg>(
+        _ fmt: Swift.String,
+        _ args: repeat each T
+    ) -> Swift.String {
+        var packed: Array<PrintfArg> = Array.init()
+        repeat packed.append((each args).printfArg)
 
-extension Int64: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
+        var result = ""
+        let utf8 = fmt.utf8
+        var i = utf8.startIndex
+        var chunkStart = i
+        var argIdx = 0
 
-extension UInt: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
+        func flush(upTo end: Swift.String.Index) {
+            if chunkStart < end {
+                result.append(contentsOf: fmt[chunkStart..<end])
+            }
+        }
 
-extension UInt32: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
+        func nextArg() -> Optional<PrintfArg> {
+            guard argIdx < packed.count else { return nil }
+            defer { argIdx += 1 }
+            return packed[argIdx]
+        }
 
-extension UInt64: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
-
-extension Double: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
-
-extension Float: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append("\(self)")
-    }
-}
-
-extension Bool: CutilFormatArg {
-    func appendFormatted(specifier: UInt8, to out: inout Swift.String) {
-        out.append(self ? "true" : "false")
-    }
-}
-
-// FIXME: Not supported yet by embedded swift but likely to be supported in the future
-#if false
-    extension cutil_string_namespace {
-        private func format<each T: CutilFormatArg>(
-            _ fmt: Swift.String,
-            _ args: repeat each T
-        ) -> Swift.String {
-            var result = ""
-            let bytes = Array(fmt.utf8)
-            var i = 0
-
-            func consumeNext(_ arg: some CutilFormatArg) {
-                while i < bytes.count {
-                    if bytes[i] == 0x25 /* '%' */, i + 1 < bytes.count {
-                        let spec = bytes[i + 1]
-                        i += 2
-                        if spec == 0x25 /* '%%' */ {
-                            result.append("%")
-                            continue
-                        }
-                        arg.appendFormatted(specifier: spec, to: &result)
-                        return
-                    }
-                    result.append(Character(UnicodeScalar(bytes[i])))
-                    i += 1
-                }
+        while i < utf8.endIndex {
+            guard utf8[i] == 0x25 /* '%' */ else {
+                i = utf8.index(after: i)
+                continue
             }
 
-            repeat consumeNext(each args)
+            flush(upTo: i)
+            i = utf8.index(after: i)
+            guard i < utf8.endIndex else {
+                chunkStart = i
+                break
+            }
 
-            while i < bytes.count {
-                if bytes[i] == 0x25, i + 1 < bytes.count, bytes[i + 1] == 0x25 {
-                    result.append("%")
-                    i += 2
+            if utf8[i] == 0x25 /* '%%' */ {
+                result.append("%")
+                i = utf8.index(after: i)
+                chunkStart = i
+                continue
+            }
+
+            // 1. Flags
+            var leftAlign = false
+            var forceSign = false
+            var spaceSign = false
+            var altForm = false
+            var zeroPad = false
+
+            flagLoop: while i < utf8.endIndex {
+                switch utf8[i] {
+                case 0x2D /* '-' */: leftAlign = true
+                case 0x2B /* '+' */: forceSign = true
+                case 0x20 /* ' ' */: spaceSign = true
+                case 0x23 /* '#' */: altForm = true
+                case 0x30 /* '0' */: zeroPad = true
+                default: break flagLoop
+                }
+                i = utf8.index(after: i)
+            }
+
+            // 2. Width
+            var width = 0
+            if i < utf8.endIndex, utf8[i] == 0x2A /* '*' */ {
+                i = utf8.index(after: i)
+                let w = nextArg()?.asInt ?? 0
+                if w < 0 {
+                    leftAlign = true
+                    width = -w
                 } else {
-                    result.append(Character(UnicodeScalar(bytes[i])))
-                    i += 1
+                    width = w
+                }
+            } else {
+                while i < utf8.endIndex, utf8[i] >= 0x30, utf8[i] <= 0x39 {
+                    width = width * 10 + Int(utf8[i] - 0x30)
+                    i = utf8.index(after: i)
                 }
             }
 
-            return result
-        }
-
-        func sprint<each T: CutilFormatArg>(_ fmt: Swift.String, _ args: repeat each T) -> String {
-            let formatted = format(fmt, repeat each args)
-            return formatted.withCString { cstr in
-                // Swap with your cutil non-variadic string constructor if named differently
-                string.new(cstr)
-            }
-        }
-
-        func fprint<each T: CutilFormatArg>(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>,
-            _ fmt: Swift.String,
-            _ args: repeat each T
-        ) {
-            guard let stream = stream else { return }
-            var formatted = format(fmt, repeat each args)
-            formatted.withUTF8 { buf in
-                if let base = buf.baseAddress, buf.count > 0 {
-                    _ = fwrite(base, 1, buf.count, stream)
-                }
-            }
-        }
-
-        func print<each T: CutilFormatArg>(_ fmt: Swift.String, _ args: repeat each T) {
-            fprint(stdout, fmt, repeat each args)
-        }
-    }
-
-#else
-
-    private struct CutilFormatter {
-        private let bytes: Array<UInt8>
-        private var i = 0
-        private var result: Swift.String = ""
-
-        init(_ fmt: Swift.String) {
-            self.bytes = Array(fmt.utf8)
-        }
-
-        mutating func next<T: CutilFormatArg>(_ arg: T) {
-            while i < bytes.count {
-                if bytes[i] == 0x25 /* '%' */, i + 1 < bytes.count {
-                    let spec = bytes[i + 1]
-                    i += 2
-                    if spec == 0x25 /* '%%' */ {
-                        result.append("%")
-                        continue
-                    }
-                    arg.appendFormatted(specifier: spec, to: &result)
-                    return
-                }
-                result.append(Character(UnicodeScalar(bytes[i])))
-                i += 1
-            }
-        }
-
-        mutating func finish() -> Swift.String {
-            while i < bytes.count {
-                if bytes[i] == 0x25, i + 1 < bytes.count, bytes[i + 1] == 0x25 {
-                    result.append("%")
-                    i += 2
+            // 3. Precision
+            var precision: Optional<Int> = nil
+            if i < utf8.endIndex, utf8[i] == 0x2E /* '.' */ {
+                i = utf8.index(after: i)
+                if i < utf8.endIndex, utf8[i] == 0x2A /* '*' */ {
+                    i = utf8.index(after: i)
+                    let p = nextArg()?.asInt ?? 0
+                    precision = p >= 0 ? p : nil
                 } else {
-                    result.append(Character(UnicodeScalar(bytes[i])))
-                    i += 1
+                    var p = 0
+                    while i < utf8.endIndex, utf8[i] >= 0x30, utf8[i] <= 0x39 {
+                        p = p * 10 + Int(utf8[i] - 0x30)
+                        i = utf8.index(after: i)
+                    }
+                    precision = p
                 }
             }
-            return result
+
+            // 4. Length modifiers (consumed; PrintfArg already widens to 64-bit)
+            while i < utf8.endIndex {
+                let b = utf8[i]
+                if b == 0x68 /* h */ || b == 0x6C /* l */ || b == 0x7A /* z */
+                    || b == 0x74 /* t */ || b == 0x6A /* j */ || b == 0x4C /* L */
+                {
+                    i = utf8.index(after: i)
+                } else {
+                    break
+                }
+            }
+
+            guard i < utf8.endIndex else {
+                chunkStart = i
+                break
+            }
+
+            // 5. Conversion specifier
+            let spec = utf8[i]
+            i = utf8.index(after: i)
+            chunkStart = i
+
+            guard let arg = nextArg() else { continue }
+
+            let formatted = formatSpecifier(
+                spec: spec,
+                arg: arg,
+                leftAlign: leftAlign,
+                forceSign: forceSign,
+                spaceSign: spaceSign,
+                altForm: altForm,
+                zeroPad: zeroPad && !leftAlign,
+                width: width,
+                precision: precision
+            )
+            result.append(formatted)
+        }
+
+        flush(upTo: utf8.endIndex)
+        return result
+    }
+
+    private func formatSpecifier(
+        spec: UInt8,
+        arg: PrintfArg,
+        leftAlign: Bool,
+        forceSign: Bool,
+        spaceSign: Bool,
+        altForm: Bool,
+        zeroPad: Bool,
+        width: Int,
+        precision: Optional<Int>
+    ) -> Swift.String {
+        switch spec {
+        case 0x53 /* 'S' — String */:
+            let str: Swift.String
+            if case .cutilString(let s) = arg {
+                if let data = s.data, s.len > 0 {
+                    let count = precision.map { min($0, Int(s.len)) } ?? Int(s.len)
+                    str = Swift.String(
+                        decoding: UnsafeRawBufferPointer(start: data, count: count),
+                        as: UTF8.self
+                    )
+                } else {
+                    str = ""
+                }
+            } else {
+                str = ""
+            }
+            return pad(str, width: width, leftAlign: leftAlign, padChar: " ")
+
+        case 0x73 /* 's' — null-terminated or precision-bounded C string / Swift.String */:
+            let str: Swift.String
+            switch arg {
+            case .cString(let ptr):
+                if let ptr {
+                    if let maxLen = precision {
+                        let len = strnlen(ptr, maxLen)
+                        str = Swift.String(
+                            decoding: UnsafeRawBufferPointer(start: ptr, count: len),
+                            as: UTF8.self
+                        )
+                    } else {
+                        str = Swift.String(cString: ptr)
+                    }
+                } else {
+                    str = "(null)"
+                }
+            case .swiftString(let s):
+                if let maxLen = precision {
+                    str = Swift.String(s.utf8.prefix(maxLen)) ?? ""
+                } else {
+                    str = s
+                }
+            case .cutilString(let s):
+                let full = String.into(s)
+                if let maxLen = precision {
+                    str = Swift.String(full.utf8.prefix(maxLen)) ?? ""
+                } else {
+                    str = full
+                }
+            default:
+                str = "(null)"
+            }
+            return pad(str, width: width, leftAlign: leftAlign, padChar: " ")
+
+        case 0x63 /* 'c' */:
+            let scalarValue: UInt32
+            switch arg {
+            case .char(let c): scalarValue = c
+            case .signed(let v): scalarValue = UInt32(truncatingIfNeeded: v) & 0xFF
+            case .unsigned(let v): scalarValue = UInt32(truncatingIfNeeded: v) & 0xFF
+            default: scalarValue = 0
+            }
+            let str = UnicodeScalar(scalarValue).map { Swift.String($0) } ?? ""
+            return pad(str, width: width, leftAlign: leftAlign, padChar: " ")
+
+        case 0x64 /* 'd' */, 0x69 /* 'i' */:
+            let val: Int64
+            switch arg {
+            case .signed(let v): val = v
+            case .unsigned(let v): val = Int64(bitPattern: v)
+            case .char(let v): val = Int64(v)
+            default: val = 0
+            }
+            let prefix = val < 0 ? "-" : (forceSign ? "+" : (spaceSign ? " " : ""))
+            let digits = Swift.String(val.magnitude, radix: 10)
+            return padNumber(
+                prefix: prefix, digits: digits, width: width, precision: precision,
+                leftAlign: leftAlign, zeroPad: zeroPad)
+
+        case 0x75 /* 'u' */, 0x78 /* 'x' */, 0x58 /* 'X' */, 0x6F /* 'o' */:
+            let val: UInt64
+            switch arg {
+            case .unsigned(let v): val = v
+            case .signed(let v): val = UInt64(bitPattern: v)
+            case .char(let v): val = UInt64(v)
+            default: val = 0
+            }
+            let radix = (spec == 0x75) ? 10 : (spec == 0x6F ? 8 : 16)
+            let digits = Swift.String(val, radix: radix, uppercase: spec == 0x58)
+            var prefix = ""
+            if altForm && val != 0 {
+                if spec == 0x78 {
+                    prefix = "0x"
+                } else if spec == 0x58 {
+                    prefix = "0X"
+                } else if spec == 0x6F {
+                    prefix = "0"
+                }
+            }
+            return padNumber(
+                prefix: prefix, digits: digits, width: width, precision: precision,
+                leftAlign: leftAlign, zeroPad: zeroPad)
+
+        case 0x70 /* 'p' */:
+            let addr: UInt
+            switch arg {
+            case .pointer(let p): addr = UInt(bitPattern: p)
+            case .cString(let p): addr = UInt(bitPattern: p)
+            case .unsigned(let v): addr = UInt(truncatingIfNeeded: v)
+            case .signed(let v): addr = UInt(bitPattern: Int(truncatingIfNeeded: v))
+            default: addr = 0
+            }
+            let str = addr == 0 ? "(nil)" : "0x" + Swift.String(addr, radix: 16)
+            return pad(str, width: width, leftAlign: leftAlign, padChar: " ")
+
+        case 0x66 /* 'f' */, 0x46 /* 'F' */:
+            let val: Double
+            switch arg {
+            case .float(let v): val = v
+            case .signed(let v): val = Double(v)
+            case .unsigned(let v): val = Double(v)
+            default: val = 0
+            }
+            let (prefix, body, isFinite) = formatFixedFloat(
+                val,
+                precision: precision ?? 6,
+                forceSign: forceSign,
+                spaceSign: spaceSign,
+                altForm: altForm,
+                uppercase: spec == 0x46
+            )
+            return padNumber(
+                prefix: prefix,
+                digits: body,
+                width: width,
+                precision: nil,
+                leftAlign: leftAlign,
+                zeroPad: zeroPad && isFinite
+            )
+
+        default:
+            return ""
         }
     }
 
-    extension cutil_string_namespace {
-        private func writeFormatted(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>,
-            _ formatted: Swift.String
-        ) {
-            guard let stream = stream else { return }
-            var text = formatted
-            text.withUTF8 { buf in
-                if let base = buf.baseAddress, buf.count > 0 {
-                    _ = fwrite(base, 1, buf.count, stream)
-                }
+    private func pad(
+        _ s: Swift.String,
+        width: Int,
+        leftAlign: Bool,
+        padChar: Character
+    ) -> Swift.String {
+        let count = s.count
+        guard width > count else { return s }
+        let padding = Swift.String(repeating: padChar, count: width - count)
+        return leftAlign ? (s + padding) : (padding + s)
+    }
+
+    private func padNumber(
+        prefix: Swift.String,
+        digits: Swift.String,
+        width: Int,
+        precision: Optional<Int>,
+        leftAlign: Bool,
+        zeroPad: Bool
+    ) -> Swift.String {
+        var body = digits
+        if let precision {
+            if precision == 0 && digits == "0" {
+                body = ""
+            } else if precision > body.count {
+                body = Swift.String(repeating: "0", count: precision - body.count) + body
             }
         }
-
-        private func makeCutilString(_ formatted: Swift.String) -> String {
-            formatted.withCString { cstr in
-                string.new(cstr)
-            }
-        }
-
-        // 0 args
-        func sprint(_ fmt: Swift.String) -> String {
-            var f = CutilFormatter(fmt)
-            return makeCutilString(f.finish())
-        }
-        func fprint(_ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String) {
-            var f = CutilFormatter(fmt)
-            writeFormatted(stream, f.finish())
-        }
-        func print(_ fmt: Swift.String) { fprint(stdout, fmt) }
-
-        // 1 arg
-        func sprint<T0: CutilFormatArg>(_ fmt: Swift.String, _ a0: T0) -> String {
-            var f = CutilFormatter(fmt); f.next(a0)
-            return makeCutilString(f.finish())
-        }
-        func fprint<T0: CutilFormatArg>(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String, _ a0: T0
-        ) {
-            var f = CutilFormatter(fmt); f.next(a0)
-            writeFormatted(stream, f.finish())
-        }
-        func print<T0: CutilFormatArg>(_ fmt: Swift.String, _ a0: T0) { fprint(stdout, fmt, a0) }
-
-        // 2 args
-        func sprint<T0: CutilFormatArg, T1: CutilFormatArg>(_ fmt: Swift.String, _ a0: T0, _ a1: T1)
-            -> String
-        {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1)
-            return makeCutilString(f.finish())
-        }
-        func fprint<T0: CutilFormatArg, T1: CutilFormatArg>(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String, _ a0: T0, _ a1: T1
-        ) {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1)
-            writeFormatted(stream, f.finish())
-        }
-        func print<T0: CutilFormatArg, T1: CutilFormatArg>(_ fmt: Swift.String, _ a0: T0, _ a1: T1)
-        {
-            fprint(stdout, fmt, a0, a1)
-        }
-
-        // 3 args
-        func sprint<T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg>(
-            _ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2
-        ) -> String {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2)
-            return makeCutilString(f.finish())
-        }
-        func fprint<T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg>(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String, _ a0: T0, _ a1: T1,
-            _ a2: T2
-        ) {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2)
-            writeFormatted(stream, f.finish())
-        }
-        func print<T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg>(
-            _ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2
-        ) { fprint(stdout, fmt, a0, a1, a2) }
-
-        // 4 args
-        func sprint<T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg>(
-            _ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2, _ a3: T3
-        ) -> String {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2); f.next(a3)
-            return makeCutilString(f.finish())
-        }
-        func fprint<T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg>(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String, _ a0: T0, _ a1: T1,
-            _ a2: T2, _ a3: T3
-        ) {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2); f.next(a3)
-            writeFormatted(stream, f.finish())
-        }
-        func print<T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg>(
-            _ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2, _ a3: T3
-        ) { fprint(stdout, fmt, a0, a1, a2, a3) }
-
-        // 5 args
-        func sprint<
-            T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg,
-            T4: CutilFormatArg
-        >(_ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2, _ a3: T3, _ a4: T4) -> String {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2); f.next(a3); f.next(a4)
-            return makeCutilString(f.finish())
-        }
-        func fprint<
-            T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg,
-            T4: CutilFormatArg
-        >(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String, _ a0: T0, _ a1: T1,
-            _ a2: T2, _ a3: T3, _ a4: T4
-        ) {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2); f.next(a3); f.next(a4)
-            writeFormatted(stream, f.finish())
-        }
-        func print<
-            T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg,
-            T4: CutilFormatArg
-        >(_ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2, _ a3: T3, _ a4: T4) {
-            fprint(stdout, fmt, a0, a1, a2, a3, a4)
-        }
-
-        // 6 args
-        func sprint<
-            T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg,
-            T4: CutilFormatArg, T5: CutilFormatArg
-        >(_ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2, _ a3: T3, _ a4: T4, _ a5: T5) -> String
-        {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2); f.next(a3); f.next(a4);
-            f.next(a5)
-            return makeCutilString(f.finish())
-        }
-        func fprint<
-            T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg,
-            T4: CutilFormatArg, T5: CutilFormatArg
-        >(
-            _ stream: Optional<UnsafeMutablePointer<FILE>>, _ fmt: Swift.String, _ a0: T0, _ a1: T1,
-            _ a2: T2, _ a3: T3, _ a4: T4, _ a5: T5
-        ) {
-            var f = CutilFormatter(fmt); f.next(a0); f.next(a1); f.next(a2); f.next(a3); f.next(a4);
-            f.next(a5)
-            writeFormatted(stream, f.finish())
-        }
-        func print<
-            T0: CutilFormatArg, T1: CutilFormatArg, T2: CutilFormatArg, T3: CutilFormatArg,
-            T4: CutilFormatArg, T5: CutilFormatArg
-        >(_ fmt: Swift.String, _ a0: T0, _ a1: T1, _ a2: T2, _ a3: T3, _ a4: T4, _ a5: T5) {
-            fprint(stdout, fmt, a0, a1, a2, a3, a4, a5)
+        let total = prefix.count + body.count
+        guard width > total else { return prefix + body }
+        let padCount = width - total
+        if leftAlign {
+            return prefix + body + Swift.String(repeating: " ", count: padCount)
+        } else if zeroPad && precision == nil {
+            return prefix + Swift.String(repeating: "0", count: padCount) + body
+        } else {
+            return Swift.String(repeating: " ", count: padCount) + prefix + body
         }
     }
-#endif
+
+    private func formatFixedFloat(
+        _ value: Double,
+        precision: Int,
+        forceSign: Bool,
+        spaceSign: Bool,
+        altForm: Bool,
+        uppercase: Bool
+    ) -> (prefix: Swift.String, body: Swift.String, isFinite: Bool) {
+        let isNeg = value.sign == .minus
+        let prefix = isNeg ? "-" : (forceSign ? "+" : (spaceSign ? " " : ""))
+        if value.isNaN { return (prefix, uppercase ? "NAN" : "nan", false) }
+        if value.isInfinite { return (prefix, uppercase ? "INF" : "inf", false) }
+
+        let absVal = isNeg ? -value : value
+        var intVal = absVal.rounded(.towardZero)
+        var rem = absVal - intVal
+
+        if precision == 0 {
+            if rem >= 0.5 {
+                intVal += 1.0
+            }
+            let intStr = formatIntegralDouble(intVal)
+            return (prefix, altForm ? (intStr + ".") : intStr, true)
+        }
+
+        // Extract fractional digits iteratively to support arbitrary precision without UInt64 overflow
+        var fracDigits = Array<UInt8>(repeating: 0, count: precision)
+        for idx in 0..<precision {
+            rem *= 10.0
+            let d = rem.rounded(.towardZero)
+            fracDigits[idx] = UInt8(d)
+            rem -= d
+        }
+
+        // Round and propagate carry into the integer part if needed
+        if rem >= 0.5 {
+            var carry = true
+            var idx = precision - 1
+            while idx >= 0 && carry {
+                if fracDigits[idx] == 9 {
+                    fracDigits[idx] = 0
+                } else {
+                    fracDigits[idx] += 1
+                    carry = false
+                }
+                idx -= 1
+            }
+            if carry {
+                intVal += 1.0
+            }
+        }
+
+        var body = formatIntegralDouble(intVal)
+        body.append(".")
+        for d in fracDigits {
+            body.append(Character(UnicodeScalar(0x30 + d)))
+        }
+        return (prefix, body, true)
+    }
+
+    private func formatIntegralDouble(_ value: Double) -> Swift.String {
+        // Fast path: any Double strictly less than 2^64 fits in UInt64 without trapping
+        if value < 0x1p64 {
+            return Swift.String(UInt64(value))
+        }
+
+        // Large finite Double (>= 2^64): extract decimal digits without UInt64 overflow
+        var v = value
+        var revDigits: Array<UInt8> = Array.init()
+        while v >= 1.0 {
+            let q = (v / 10.0).rounded(.towardZero)
+            let r = v - q * 10.0
+            let digit = Int(r.rounded(.toNearestOrEven))
+            revDigits.append(UInt8(max(0, min(9, digit))))
+            v = q
+        }
+
+        var result = ""
+        result.reserveCapacity(revDigits.count)
+        for d in revDigits.reversed() {
+            result.append(Character(UnicodeScalar(0x30 + d)))
+        }
+        return result.isEmpty ? "0" : result
+    }
+
+    func sprint<each T: CutilFormatArg>(_ fmt: Swift.String, _ args: repeat each T) -> String {
+        let formatted = format(fmt, repeat each args)
+        return formatted.withCString { string.new($0) }
+    }
+
+    func fprint<each T: CutilFormatArg>(
+        _ stream: Optional<UnsafeMutablePointer<FILE>>,
+        _ fmt: Swift.String,
+        _ args: repeat each T
+    ) {
+        guard let stream else { return }
+        var formatted = format(fmt, repeat each args)
+        formatted.withUTF8 { buf in
+            if let base = buf.baseAddress, !buf.isEmpty {
+                _ = fwrite(base, 1, buf.count, stream)
+            }
+        }
+    }
+
+    func print<each T: CutilFormatArg>(_ fmt: Swift.String, _ args: repeat each T) {
+        fprint(stdout, fmt, repeat each args)
+    }
+}

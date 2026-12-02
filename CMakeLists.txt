@@ -88,9 +88,13 @@ find_library(SWIFT_UNICODE_TABLES
     REQUIRED
 )
 
+# FIXME: Enable embedded mode when `Parameter packs (variadic generics)` is marked
+#        "Yes" in `https://docs.swift.org/latest/documentation/embeddedswift/status/`
+
+
 # Single source of truth for flags shared between swiftc and SourceKit-LSP
 set(SWIFT_SHARED_FLAGS
-    "-enable-experimental-feature" "Embedded"
+    # "-enable-experimental-feature" "Embedded"     # FIXME refer to line number 91, uncomment this line
     "-index-store-path" "${CMAKE_CURRENT_BINARY_DIR}/.index"
     "-Xcc" "-D_GNU_SOURCE"
     "-Xcc" "-I${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -101,15 +105,16 @@ string(JOIN " " SWIFT_SHARED_FLAGS_SHELL ${SWIFT_SHARED_FLAGS})
 
 target_compile_options(${TARGET_NAME} PRIVATE
     "$<$<COMPILE_LANGUAGE:Swift>:-parse-as-library>"
-    "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"
+    # "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"                                   # FIXME refer to line number 91, uncomment this line
+    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone;-wmo>"     # FIXME refer to line number 91, delete this line
     "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Release>>>:-g>"       # Debug or RelWithDebInfo build
     "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:-O>"         # Release or RelWithDebInfo build
-    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"          # Release build
+    # "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"        # Release build # FIXME refer to line number 91, uncomment this line
     "$<$<COMPILE_LANGUAGE:Swift>:SHELL:${SWIFT_SHARED_FLAGS_SHELL}>"
 )
 
 target_link_options(${TARGET_NAME} PRIVATE
-    "SHELL:-enable-experimental-feature Embedded"
+    # "SHELL:-enable-experimental-feature Embedded"     # FIXME refer to line number 91, uncomment this line
     -use-ld=lld
     "SHELL:$<$<CONFIG:Release>:-Xlinker --gc-sections>"
     "SHELL:$<$<CONFIG:Release>:-Xlinker -s>"
