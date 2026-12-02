@@ -115,6 +115,7 @@ target_compile_options(${TARGET_NAME} PRIVATE
 
 target_link_options(${TARGET_NAME} PRIVATE
     # "SHELL:-enable-experimental-feature Embedded"     # FIXME refer to line number 91, uncomment this line
+    -static-stdlib                                      # FIXME refer to line number 91, delete this line
     -use-ld=lld
     "SHELL:$<$<CONFIG:Release>:-Xlinker --gc-sections>"
     "SHELL:$<$<CONFIG:Release>:-Xlinker -s>"
@@ -127,7 +128,7 @@ target_link_libraries(${TARGET_NAME} PRIVATE
     web_bundler
     Threads::Threads
     ${CMAKE_DL_LIBS}
-    ${SWIFT_UNICODE_TABLES}
+    # ${SWIFT_UNICODE_TABLES}                           # FIXME refer to line number 91, uncomment this line
     m
 )
 
