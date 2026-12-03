@@ -6,11 +6,14 @@ OUT_DIR      ?= $(CURDIR)/build/rust
 BUNDLER_LIB  ?= $(OUT_DIR)/libweb_bundler.a
 BUILD_RS_BIN := $(OUT_DIR)/web_build_rs
 
-PAGE_SOURCES := $(wildcard pages/*.tsx)
-PAGE_OUTPUTS := $(patsubst pages/%.tsx,build/pages/%.js,$(PAGE_SOURCES))
-WEB_ASSETS   := dist/index.html dist/main.js dist/styles.css
+PAGE_SOURCES      := $(wildcard pages/*.tsx)
+PAGE_OUTPUTS      := $(patsubst pages/%.tsx,build/pages/%.js,$(PAGE_SOURCES))
+COMPONENT_SOURCES := $(wildcard components/*.tsx)
+COMPONENT_OUTPUTS := $(patsubst components/%.tsx,build/components/%.js,$(COMPONENT_SOURCES))
+STYLE_SOURCES     := styles/input.css styles/shadcn.css styles/tw-animate.css
+WEB_ASSETS        := dist/index.html dist/main.js dist/styles.css
 
-.PHONY: all assets bundler pages lint clean
+.PHONY: all assets bundler pages components lint clean
 
 all: bundler
 
@@ -20,10 +23,12 @@ bundler: $(BUNDLER_LIB)
 
 pages: $(PAGE_OUTPUTS)
 
+components: $(COMPONENT_OUTPUTS)
+
 build dist $(OUT_DIR):
 	mkdir -p $@
 
-build/.lint.stamp: main.tsx $(PAGE_SOURCES) $(wildcard tsconfig.json) | build
+build/.lint.stamp: main.tsx utils.ts $(PAGE_SOURCES) $(COMPONENT_SOURCES) $(wildcard tsconfig.json) | build
 	npx tsc --noEmit
 	touch $@
 
@@ -33,6 +38,11 @@ build/main.js: main.tsx | build
 		--presets @babel/preset-typescript \
 		--plugins @solidjs/babel-plugin
 
+build/utils.js: utils.ts | build
+	npx babel utils.ts \
+		--out-file build/utils.js \
+		--presets @babel/preset-typescript
+
 build/pages/%.js: pages/%.tsx
 	mkdir -p $(dir $@)
 	npx babel $< \
@@ -40,7 +50,14 @@ build/pages/%.js: pages/%.tsx
 		--presets @babel/preset-typescript \
 		--plugins @solidjs/babel-plugin
 
-dist/main.js: build/main.js $(PAGE_OUTPUTS) | dist
+build/components/%.js: components/%.tsx
+	mkdir -p $(dir $@)
+	npx babel $< \
+		--out-file $@ \
+		--presets @babel/preset-typescript \
+		--plugins @solidjs/babel-plugin
+
+dist/main.js: build/main.js build/utils.js $(PAGE_OUTPUTS) $(COMPONENT_OUTPUTS) | dist
 	npx esbuild build/main.js \
 		--bundle \
 		--format=esm \
@@ -53,7 +70,7 @@ dist/main.js: build/main.js $(PAGE_OUTPUTS) | dist
 dist/index.html: index.html dist/styles.css | dist
 	cp index.html dist/index.html
 
-dist/styles.css: styles/input.css main.tsx $(PAGE_SOURCES) | dist
+dist/styles.css: $(STYLE_SOURCES) main.tsx utils.ts $(PAGE_SOURCES) $(COMPONENT_SOURCES) | dist
 	tailwindcss --input styles/input.css --output dist/styles.css --minify
 
 $(BUILD_RS_BIN): build.rs | $(OUT_DIR)
