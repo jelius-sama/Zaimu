@@ -3,3 +3,4 @@
 
 lib/*
 !lib/web
+assets/

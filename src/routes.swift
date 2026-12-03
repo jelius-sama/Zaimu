@@ -45,7 +45,7 @@ let HandleRegistry:
                 let len = asset.len
                 let mime = asset.mime
 
-                routes[string.new(path), default: [:]][.GET] = { r in
+                routes[string.new(path), default: Dictionary.init()][.GET] = { r in
                     guard let req = r?.assumingMemoryBound(to: Request.self).pointee,
                         let ctx = req.Context
                     else {

@@ -29,6 +29,10 @@ func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, b
         fatalError("Could not open /tmp/Zaimu.log")
     }
 
+    logOk(
+        "Zaimu version \(Zaimu.version.major).\(Zaimu.version.minor).\(Zaimu.version.patch) \(Zaimu.build == Release ? "release" : "debug") build"
+    )
+
     Handler.initialize()
     Server.start("0.0.0.0", 8080, handleRequest)
 

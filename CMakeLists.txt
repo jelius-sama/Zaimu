@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
 
 cmake_minimum_required(VERSION 3.29)
-project(Zaimu LANGUAGES Swift C)
+project(Zaimu VERSION 2.0.0 LANGUAGES Swift C)
 
 set(TARGET_NAME "Zaimu")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -12,6 +12,18 @@ find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
 find_program(RUSTC_EXECUTABLE rustc REQUIRED)
 find_program(MAKE_EXECUTABLE make REQUIRED)
+
+if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$")
+    set(ZAIMU_IS_DEBUG 0)
+else()
+    set(ZAIMU_IS_DEBUG 1)
+endif()
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/app.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/include/app.h"
+    @ONLY
+)
 
 # C Utilities library
 add_subdirectory(lib/cutil EXCLUDE_FROM_ALL)
@@ -74,6 +86,7 @@ target_include_directories(${TARGET_NAME} SYSTEM PRIVATE
 
 target_include_directories(${TARGET_NAME} BEFORE PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_BINARY_DIR}/include"
 )
 
 file(REAL_PATH "${CMAKE_Swift_COMPILER}" SWIFT_REAL_COMPILER)
@@ -98,6 +111,7 @@ find_library(SWIFT_UNICODE_TABLES
 set(SWIFT_SHARED_FLAGS
     # "-enable-experimental-feature" "Embedded"     # FIXME refer to line number 91, uncomment this line
     "-index-store-path" "${CMAKE_CURRENT_BINARY_DIR}/.index"
+    "-import-objc-header" "${CMAKE_CURRENT_BINARY_DIR}/include/app.h"
     "-Xcc" "-D_GNU_SOURCE"
     "-Xcc" "-I${CMAKE_CURRENT_SOURCE_DIR}/src"
     "-Xcc" "-I${CUTIL_INCLUDE_DIR}"

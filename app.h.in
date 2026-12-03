@@ -1,0 +1,38 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
+ */
+
+#ifndef APP_H_
+#define APP_H_
+
+#define ZAIMU_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define ZAIMU_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define ZAIMU_VERSION_PATCH @PROJECT_VERSION_PATCH@
+
+#define ZAIMU_IS_DEBUG @ZAIMU_IS_DEBUG@
+
+typedef struct {
+    struct {
+        int major;
+        int minor;
+        int patch;
+    } version;
+    enum {
+        Release,
+        Debug,
+    } build;
+    const char *dataDir;
+} ZaimuApp;
+
+static const ZaimuApp Zaimu = {
+    .version = {
+        .major = ZAIMU_VERSION_MAJOR,
+        .minor = ZAIMU_VERSION_MINOR,
+        .patch = ZAIMU_VERSION_PATCH,
+    },
+    .dataDir = "/srv/dev.jelius.zaimu",
+    .build = ZAIMU_IS_DEBUG,
+};
+
+#endif // APP_H_

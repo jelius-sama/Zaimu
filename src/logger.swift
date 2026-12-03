@@ -51,6 +51,7 @@ enum LogLevel: Int, Comparable, CaseIterable {
     case trace = 0
     case debug
     case info
+    case ok
     case warn
     case error
     case fatal
@@ -64,6 +65,7 @@ enum LogLevel: Int, Comparable, CaseIterable {
         case .trace: "TRACE"
         case .debug: "DEBUG"
         case .info: "INFO"
+        case .ok: "OK"
         case .warn: "WARN"
         case .error: "ERROR"
         case .fatal: "FATAL"
@@ -75,6 +77,7 @@ enum LogLevel: Int, Comparable, CaseIterable {
         case .trace: "\u{001B}[94m"  // bright blue
         case .debug: "\u{001B}[36m"  // cyan
         case .info: "\u{001B}[32m"  // green
+        case .ok: "\u{001B}[32m"  // green
         case .warn: "\u{001B}[33m"  // yellow
         case .error: "\u{001B}[31m"  // red
         case .fatal: "\u{001B}[35m"  // magenta
@@ -545,6 +548,10 @@ func logDebug<each T: Loggable>(_ items: repeat each T, file: String = #fileID, 
 
 func logInfo<each T: Loggable>(_ items: repeat each T, file: String = #fileID, line: Int = #line) {
     log(.info, repeat each items, file: file, line: line)
+}
+
+func logOk<each T: Loggable>(_ items: repeat each T, file: String = #fileID, line: Int = #line) {
+    log(.ok, repeat each items, file: file, line: line)
 }
 
 func logWarn<each T: Loggable>(_ items: repeat each T, file: String = #fileID, line: Int = #line) {

@@ -125,7 +125,7 @@ const App = () => {
                 <SidebarProvider>
                     <AppSidebar />
                     <SidebarInset>
-                        <header class="flex shrink-0 items-center gap-2 border-b border-sidebar-border px-4 h-15">
+                        <header class="flex shrink-0 items-center gap-2 border-b border-sidebar-border px-4 h-15.25">
                             <SidebarTrigger class="-ml-2 size-10" />
                         </header>
                         <Loading

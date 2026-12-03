@@ -38,8 +38,8 @@
   --destructive: #f38ba8;       /* red */
   --destructive-foreground: #1e1e2e; /* base */
 
-  --border: #45475a;            /* surface1 */
-  --input: #45475a;             /* surface1 */
+  --border: #313244;            /* surface0 */
+  --input: #313244;             /* surface0 */
   --ring: #cba6f7;              /* mauve */
 
   --chart-1: #89b4fa;           /* blue */
@@ -54,7 +54,7 @@
   --sidebar-primary-foreground: #1e1e2e; /* base */
   --sidebar-accent: #45475a;          /* surface1 */
   --sidebar-accent-foreground: #cdd6f4; /* text */
-  --sidebar-border: #45475a;          /* surface1 */
+  --sidebar-border: #313244;          /* surface0 */
   --sidebar-ring: #cba6f7;            /* mauve */
 }
 
