@@ -8,6 +8,7 @@ import EmbeddedGlibc
 import Shim
 import Handler
 import Web
+import Parser
 
 private var stateLock = pthread_mutex_t()
 private var dataStore: Array<Swift.String> = Array.init()

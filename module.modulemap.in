@@ -18,6 +18,11 @@ module Handler {
     export *
 }
 
+module Parser {
+    umbrella header "@CMAKE_CURRENT_SOURCE_DIR@/src/parser/parser.h"
+    export *
+}
+
 module Web {
     header "@CMAKE_CURRENT_SOURCE_DIR@/lib/web/bundler.h"
     export *

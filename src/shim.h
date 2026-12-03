@@ -38,22 +38,6 @@ typedef struct {
     void (*html)(HttpRequest *, uint16_t, const char *);
 } ServerNamespace;
 
-Result parse_dynamic_path(String, String);
-
-typedef struct {
-    void *(*create)(void);
-    void (*insert)(void *, String, String);
-    void (*destroy)(void *);
-    String (*get)(void *, const char *);
-} PathParamNamespace;
-
 extern const ServerNamespace Server;
-
-void *path_param_create(void);
-void path_param_insert(void *, String, String);
-String path_param_get(void *, const char *);
-void path_param_destroy(void *);
-
-extern const PathParamNamespace PathParam;
 
 #endif // SHIM_H_

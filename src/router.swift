@@ -7,6 +7,7 @@ import Cutil
 import EmbeddedGlibc
 import Shim
 import Handler
+import Parser
 
 enum Method: Int {
     case GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, QUERY, UNKNOWN

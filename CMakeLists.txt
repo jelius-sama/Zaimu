@@ -52,7 +52,9 @@ add_executable(${TARGET_NAME}
     src/server.c
     src/router.swift
     src/routes.swift
-    src/parser.c
+    src/parser/path_param.c
+    src/parser/email/net_banking.c
+    src/parser/parser.c
     src/shim.swift
     src/logger.swift
     src/handler/handler.swift
