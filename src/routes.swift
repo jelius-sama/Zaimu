@@ -68,3 +68,21 @@ let DynamicHandleRegistry: Array<DynamicRouteHandle> = [
             Method.GET: TestHandler.get  // or Handler.test.post (from import Handler, uses C header through modulemap)
         ])
 ]
+
+let WildcardHandleRegistry: Array<WildcardRouteHandle> = [
+    WildcardRouteHandle(
+        Path: string.new("/assets/**"),
+        Method: [
+            Method.GET: StaticAssetsHandler.get
+        ])
+    // WildcardRouteHandle(
+    //     Path: string.new("/**.jpg"),
+    //     Method: [
+    //         Method.GET: TestHandler.get
+    //     ]),
+    // WildcardRouteHandle(
+    //     Path: string.new("/**/media/*.mkv"),
+    //     Method: [
+    //         Method.GET: TestHandler.get
+    //     ]),
+]

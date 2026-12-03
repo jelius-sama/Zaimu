@@ -23,7 +23,14 @@ void path_param_insert(void *, String, String);
 String path_param_get(void *, const char *);
 void path_param_destroy(void *);
 
+// TODO: Update name and make PathParamParserNamespace and PathParamParser
 extern const PathParamNamespace PathParam;
 extern const EmailParserNamespace EmailParser;
+
+typedef struct {
+    bool (*matchWildcard)(String, String);
+} WildcardPathParserNamespace;
+
+extern const WildcardPathParserNamespace WildcardPathParser;
 
 #endif // PARSER_H_

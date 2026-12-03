@@ -60,6 +60,11 @@ struct DynamicRouteHandle {
     let Method: Dictionary<Method, (Optional<UnsafeMutableRawPointer>) -> Result>
 }
 
+struct WildcardRouteHandle {
+    var Path: String
+    let Method: Dictionary<Method, (Optional<UnsafeMutableRawPointer>) -> Result>
+}
+
 public final class PathParamBox {
     var hashmap: Dictionary<String, String> = Dictionary.init()
 
@@ -180,6 +185,35 @@ func Route(req: Optional<OpaquePointer>, method: String, path: String, body: Str
         result.destroy(&parsing_r)
 
         if let handler = handle.Method[currentMethod] {
+            var handlerResult = withUnsafePointer(to: r) {
+                handler(UnsafeMutablePointer(mutating: $0))
+            }
+
+            if result.is_err(&handlerResult) {
+                string.print("%S\n", handlerResult.error)
+                string.destroy(&handlerResult.error)
+            }
+            result.destroy(&handlerResult)
+            return result.ok_ptr(nil)
+        } else {
+            Server.text(req, 405, "Method Not Allowed\n")
+            return result.ok_ptr(nil)
+        }
+    }
+
+    for handle in WildcardHandleRegistry {
+        if !WildcardPathParser.matchWildcard(handle.Path, path) {
+            continue
+        }
+
+        if let handler = handle.Method[currentMethod] {
+            let r = Request(
+                Context: req,
+                Path: path,
+                Method: currentMethod,
+                Body: body,
+                Params: nil
+            )
             var handlerResult = withUnsafePointer(to: r) {
                 handler(UnsafeMutablePointer(mutating: $0))
             }

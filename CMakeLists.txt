@@ -67,9 +67,11 @@ add_executable(${TARGET_NAME}
     src/parser/path_param.c
     src/parser/email/net_banking.c
     src/parser/parser.c
+    src/parser/wildcard_path.swift
     src/shim.swift
     src/logger.swift
     src/handler/handler.swift
+    src/handler/assets.swift
     src/handler/test/test.swift
     src/handler/auth/auth.swift
     src/handler/auth/signin.swift
@@ -103,13 +105,22 @@ find_library(SWIFT_UNICODE_TABLES
     REQUIRED
 )
 
+# FIXME refer to line number 118, delete this block
+find_library(SWIFT_REGEX_PARSER
+    NAMES libswift_RegexParser.a
+    PATHS
+        "${SWIFT_PREFIX_DIR}/lib/swift_static/linux"
+        "/usr/lib/swift_static/linux"
+    NO_DEFAULT_PATH
+    REQUIRED
+)
+
 # FIXME: Enable embedded mode when `Parameter packs (variadic generics)` is marked
 #        "Yes" in `https://docs.swift.org/latest/documentation/embeddedswift/status/`
 
-
 # Single source of truth for flags shared between swiftc and SourceKit-LSP
 set(SWIFT_SHARED_FLAGS
-    # "-enable-experimental-feature" "Embedded"     # FIXME refer to line number 91, uncomment this line
+    # "-enable-experimental-feature" "Embedded"     # FIXME refer to line number 118, uncomment this line
     "-index-store-path" "${CMAKE_CURRENT_BINARY_DIR}/.index"
     "-import-objc-header" "${CMAKE_CURRENT_BINARY_DIR}/include/app.h"
     "-Xcc" "-D_GNU_SOURCE"
@@ -121,17 +132,17 @@ string(JOIN " " SWIFT_SHARED_FLAGS_SHELL ${SWIFT_SHARED_FLAGS})
 
 target_compile_options(${TARGET_NAME} PRIVATE
     "$<$<COMPILE_LANGUAGE:Swift>:-parse-as-library>"
-    # "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"                                   # FIXME refer to line number 91, uncomment this line
-    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone;-wmo>"     # FIXME refer to line number 91, delete this line
+    # "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"                                   # FIXME refer to line number 118, uncomment this line
+    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone;-wmo>"     # FIXME refer to line number 118, delete this line
     "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Release>>>:-g>"       # Debug or RelWithDebInfo build
     "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:-O>"         # Release or RelWithDebInfo build
-    # "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"        # Release build # FIXME refer to line number 91, uncomment this line
+    # "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"        # Release build # FIXME refer to line number 118, uncomment this line
     "$<$<COMPILE_LANGUAGE:Swift>:SHELL:${SWIFT_SHARED_FLAGS_SHELL}>"
 )
 
 target_link_options(${TARGET_NAME} PRIVATE
-    # "SHELL:-enable-experimental-feature Embedded"     # FIXME refer to line number 91, uncomment this line
-    -static-stdlib                                      # FIXME refer to line number 91, delete this line
+    # "SHELL:-enable-experimental-feature Embedded"     # FIXME refer to line number 118, uncomment this line
+    -static-stdlib                                      # FIXME refer to line number 118, delete this line
     -use-ld=lld
     "SHELL:$<$<CONFIG:Release>:-Xlinker --gc-sections>"
     "SHELL:$<$<CONFIG:Release>:-Xlinker -s>"
@@ -144,7 +155,8 @@ target_link_libraries(${TARGET_NAME} PRIVATE
     web_bundler
     Threads::Threads
     ${CMAKE_DL_LIBS}
-    # ${SWIFT_UNICODE_TABLES}                           # FIXME refer to line number 91, uncomment this line
+    ${SWIFT_REGEX_PARSER}                               # FIXME refer to line number 118, delete this line
+    # ${SWIFT_UNICODE_TABLES}                           # FIXME refer to line number 118, uncomment this line
     m
 )
 

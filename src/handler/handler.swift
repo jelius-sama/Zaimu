@@ -10,6 +10,7 @@ let Handler = HandlerNamespace(
     test: TestHandler,
     web: WebHandler,
     auth: AuthHandler,
+    assets: StaticAssetsHandler,
 )
 
 func init_handler() {

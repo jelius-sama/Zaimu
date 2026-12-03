@@ -11,15 +11,21 @@
 #include "web/web.h"
 
 typedef struct {
+    Result (*get)(void *);
+} StaticAssetsHandlerNamespace;
+
+typedef struct {
     void (*initialize)(void);
     TestHandlerNamespace test;
     WebHandlerNamespace web;
     AuthHandlerNamespace auth;
+    StaticAssetsHandlerNamespace assets;
 } HandlerNamespace;
 
 extern HandlerNamespace Handler;
 extern TestHandlerNamespace TestHandler;
 extern WebHandlerNamespace WebHandler;
+extern StaticAssetsHandlerNamespace StaticAssetsHandler;
 extern AuthHandlerNamespace AuthHandler;
 
 #endif // HANDLER_H_

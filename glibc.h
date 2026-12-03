@@ -3,11 +3,13 @@
  * Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
  */
 
-#pragma once
+#ifndef EMBEDDED_GLIBC_H_
+#define EMBEDDED_GLIBC_H_
 
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
@@ -19,3 +21,5 @@
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
+
+#endif // EMBEDDED_GLIBC_H_
