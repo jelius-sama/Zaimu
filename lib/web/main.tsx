@@ -6,7 +6,7 @@
 import { render } from "@solidjs/web";
 import { Loading } from "solid-js";
 import { lazy } from "solid-js";
-import { createRouter } from "@solidjs/router";
+import { createRouter, RouteSectionProps } from "@solidjs/router";
 import { Toaster } from "./components/toast";
 import { HomeIcon, BarChart3Icon } from '@lucide/solid';
 import { useLocation } from "@solidjs/router";
@@ -124,7 +124,7 @@ const App = () => {
             {(props) => (
                 <SidebarProvider>
                     <AppSidebar />
-                    <SidebarInset>
+                    <SidebarInset class="min-w-0 overflow-x-hidden">
                         <header class="flex shrink-0 items-center gap-2 border-b border-sidebar-border px-4 h-15.25">
                             <SidebarTrigger class="-ml-2 size-10" />
                         </header>
@@ -135,7 +135,10 @@ const App = () => {
                                 </div>
                             }
                         >
-                            <ScrollArea type="hover" class="h-[calc(100vh_-_(var(--spacing)_*_15))] w-full m-4">
+                            <ScrollArea
+                                type="hover"
+                                class="h-[calc(100vh-(var(--spacing)*15))] w-full min-w-0"
+                            >
                                 {props.children}
                             </ScrollArea>
                         </Loading>

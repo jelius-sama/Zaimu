@@ -28,7 +28,7 @@ components: $(COMPONENT_OUTPUTS)
 build dist $(OUT_DIR):
 	mkdir -p $@
 
-build/.lint.stamp: main.tsx utils.ts $(PAGE_SOURCES) $(COMPONENT_SOURCES) $(wildcard tsconfig.json) | build
+build/.lint.stamp: main.tsx utils.ts finance.ts $(PAGE_SOURCES) $(COMPONENT_SOURCES) $(wildcard tsconfig.json) | build
 	npx tsc --noEmit
 	touch $@
 
@@ -41,6 +41,11 @@ build/main.js: main.tsx | build
 build/utils.js: utils.ts | build
 	npx babel utils.ts \
 		--out-file build/utils.js \
+		--presets @babel/preset-typescript
+
+build/finance.js: finance.ts | build
+	npx babel finance.ts \
+		--out-file build/finance.js \
 		--presets @babel/preset-typescript
 
 build/pages/%.js: pages/%.tsx
@@ -57,7 +62,7 @@ build/components/%.js: components/%.tsx
 		--presets @babel/preset-typescript \
 		--plugins @solidjs/babel-plugin
 
-dist/main.js: build/main.js build/utils.js $(PAGE_OUTPUTS) $(COMPONENT_OUTPUTS) | dist
+dist/main.js: build/main.js build/utils.js build/finance.js $(PAGE_OUTPUTS) $(COMPONENT_OUTPUTS) | dist
 	npx esbuild build/main.js \
 		--bundle \
 		--format=esm \
