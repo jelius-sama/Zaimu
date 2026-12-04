@@ -62,3 +62,8 @@ export const timeLabel = (iso: string) =>
 export function pctChange(cur: number, prev: number): number | null {
     return prev === 0 ? null : ((cur - prev) / prev) * 100;
 }
+
+export const pct = (n: number) => `${n.toFixed(1).replace(/\.0$/, "")}%`;
+export const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
+export const toMinor = (rupees: number) => Math.round(rupees * 100);
+export const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");

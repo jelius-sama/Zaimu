@@ -6,9 +6,9 @@
 import { render } from "@solidjs/web";
 import { Loading } from "solid-js";
 import { lazy } from "solid-js";
-import { createRouter, RouteSectionProps } from "@solidjs/router";
+import { createRouter } from "@solidjs/router";
 import { Toaster } from "./components/toast";
-import { HomeIcon, BarChart3Icon } from '@lucide/solid';
+import { HomeIcon, BarChart3Icon, ChartCandlestickIcon } from '@lucide/solid';
 import { useLocation } from "@solidjs/router";
 import { For } from "solid-js";
 import {
@@ -34,6 +34,11 @@ const ITEMS = [
         icon: BarChart3Icon,
     },
     {
+        title: "Investments",
+        url: "/investments",
+        icon: ChartCandlestickIcon,
+    },
+    {
         title: "Ledger",
         url: "/ledger",
         icon: HomeIcon,
@@ -54,6 +59,7 @@ export const Router = createRouter({
     routes: [
         { path: "/", component: lazy(() => import("./pages/dashboard")) },
         { path: "/settings", component: lazy(() => import("./pages/error")) },
+        { path: "/investments/:tab?", component: lazy(() => import("./pages/investment")) },
         { path: "*404", component: lazy(() => import("./pages/not-found")) },
     ],
 });

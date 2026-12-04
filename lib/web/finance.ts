@@ -77,12 +77,32 @@ const MOCKED = new Set<string>(["/api/months", "/api/dashboard", "/api/transacti
 async function get<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
     if (MOCKED.has(path)) return (await mockGet(path, params)) as T;
 
+    return http<T>("GET", path, params);
+}
+
+export type Verb = "GET" | "POST" | "PUT" | "DELETE";
+
+/** Real network call, shared by every API module (finance.ts, planning.ts). */
+export async function http<T>(
+    method: Verb,
+    path: string,
+    params: Record<string, string | undefined> = {},
+    body?: unknown,
+): Promise<T> {
     const url = new URL(path, location.origin);
     for (const [k, v] of Object.entries(params)) {
         if (v !== undefined) url.searchParams.set(k, v);
     }
-    const res = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const res = await fetch(url, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: "same-origin",
+    });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText || "Request failed"}`);
+    if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
 }
 
