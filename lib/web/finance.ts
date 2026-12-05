@@ -13,8 +13,8 @@
 import { dayKey, pad } from "./utils";
 
 export type Direction = "expense" | "income";
-export type Method = "UPI" | "CARD" | "NETBANKING" | "NEFT" | "IMPS" | "ATM" | "WALLET" | "OTHER";
-export type Source = "upi_notification" | "email" | "scheduled" | "statement";
+export type Method = "UPI" | "CARD" | "NETBANKING" | "NEFT" | "IMPS" | "ATM" | "WALLET" | "CASH" | "OTHER";
+export type Source = "upi_notification" | "email" | "scheduled" | "statement" | "manual";
 
 export interface Transaction {
     id: string;
@@ -64,7 +64,20 @@ export interface TransactionPage {
     items: Transaction[];
     /** Opaque; null when this was the last page */
     next_cursor: string | null;
+    /** Rows matching the filters across ALL pages */
+    total: number;
 }
+
+export type TxSort = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
+
+/** Fields an update may change. Everything else on a transaction is immutable through the API. */
+export type TransactionPatch = Partial<Pick<Transaction, "merchant" | "category" | "description" | "tags">>;
+
+/** Body for a manual entry; the server assigns id, source ("manual") and ref (null). */
+export type NewTransaction = Pick<
+    Transaction,
+    "occurred_at" | "amount_minor" | "direction" | "merchant" | "category" | "description" | "method" | "tags"
+>;
 
 /* ------------------------------ API ------------------------------ */
 
@@ -80,7 +93,7 @@ async function get<T>(path: string, params: Record<string, string | undefined> =
     return http<T>("GET", path, params);
 }
 
-export type Verb = "GET" | "POST" | "PUT" | "DELETE";
+export type Verb = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Real network call, shared by every API module (finance.ts, planning.ts). */
 export async function http<T>(
@@ -248,9 +261,9 @@ function totalsOf(rows: Transaction[]) {
 }
 
 function mockDashboard(month: string): DashboardData {
-    const rows = genMonth(month);
+    const rows = monthRows(month);
     const prevDate = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1);
-    const prev = totalsOf(genMonth(`${prevDate.getFullYear()}-${pad(prevDate.getMonth() + 1)}`));
+    const prev = totalsOf(monthRows(`${prevDate.getFullYear()}-${pad(prevDate.getMonth() + 1)}`));
     const t = totalsOf(rows);
 
     const days = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
@@ -273,6 +286,119 @@ function mockDashboard(month: string): DashboardData {
     };
 }
 
+/* ---- Mock transaction store: manual inserts and edits survive reloads ---- */
+
+const EDITS_KEY = "zaimu:mock:tx-edits:v1";
+const MANUAL_KEY = "zaimu:mock:tx-manual:v1";
+
+function readStore<T>(key: string, fallback: T): T {
+    try {
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw) as T;
+    } catch {
+        /* corrupted or unavailable: use the fallback */
+    }
+    return fallback;
+}
+
+function writeStore(key: string, value: unknown) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+        /* quota / private mode: changes then last for this page load only */
+    }
+}
+
+const monthOf = (iso: string) => dayKey(iso).slice(0, 7);
+
+/** Generated rows + manual inserts for a month, edits applied, newest first */
+export function monthRows(month: string): Transaction[] {
+    const edits = readStore<Record<string, TransactionPatch>>(EDITS_KEY, {});
+    const manual = readStore<Transaction[]>(MANUAL_KEY, []).filter((t) => monthOf(t.occurred_at) === month);
+    return [...genMonth(month), ...manual]
+        .map((t) => (edits[t.id] ? { ...t, ...edits[t.id] } : t))
+        .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+}
+
+/** Last 12 months plus any month holding a manual entry; newest first */
+function mockMonthKeys(): string[] {
+    const now = new Date();
+    const keys = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        keys.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+    }
+    for (const t of readStore<Transaction[]>(MANUAL_KEY, [])) keys.add(monthOf(t.occurred_at));
+    return [...keys].sort().reverse();
+}
+
+/**
+ * GET /api/transactions semantics: `month` optional (omit = all months), `q` is a
+ * case-insensitive substring match, months always stay grouped (newest month first,
+ * oldest first for date_asc) and `sort` orders rows inside each month.
+ */
+export function mockListTransactions(params: Record<string, string | undefined>): TransactionPage {
+    const sort = (params.sort ?? "date_desc") as TxSort;
+    const q = (params.q ?? "").trim().toLowerCase();
+    const months = params.month ? [params.month] : mockMonthKeys();
+    if (sort === "date_asc") months.reverse();
+
+    const matches = (t: Transaction) =>
+        !q ||
+        [t.merchant, t.description, t.category ?? "", t.method, t.ref ?? "", (t.amount_minor / 100).toFixed(2), ...t.tags].some(
+            (s) => s.toLowerCase().includes(q),
+        );
+
+    const rows: Transaction[] = [];
+    for (const m of months) {
+        const list = monthRows(m).filter(matches); // newest first
+        if (sort === "date_asc") list.reverse();
+        else if (sort === "amount_desc") list.sort((a, b) => b.amount_minor - a.amount_minor || b.occurred_at.localeCompare(a.occurred_at));
+        else if (sort === "amount_asc") list.sort((a, b) => a.amount_minor - b.amount_minor || b.occurred_at.localeCompare(a.occurred_at));
+        rows.push(...list);
+    }
+
+    const offset = Number(params.cursor ?? 0);
+    const limit = Number(params.limit ?? 100);
+    const next = offset + limit;
+    return { items: rows.slice(offset, next), next_cursor: next < rows.length ? String(next) : null, total: rows.length };
+}
+
+/** POST /api/transactions */
+export function mockAddTransaction(input: NewTransaction): Transaction {
+    const tx: Transaction = {
+        ...input,
+        id: `manual-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        source: "manual",
+        ref: null,
+    };
+    const manual = readStore<Transaction[]>(MANUAL_KEY, []);
+    manual.push(tx);
+    writeStore(MANUAL_KEY, manual);
+    return tx;
+}
+
+/** PATCH /api/transactions/:id; only the whitelisted fields are applied, like the real server must */
+export function mockEditTransaction(id: string, patch: TransactionPatch): Transaction {
+    const manual = readStore<Transaction[]>(MANUAL_KEY, []);
+    const base = id.startsWith("manual-")
+        ? manual.find((t) => t.id === id)
+        : monthRows(id.slice(0, 7)).find((t) => t.id === id);
+    if (!base) throw new Error("404 Not Found (mock)");
+
+    const clean: TransactionPatch = {};
+    if (patch.merchant !== undefined) clean.merchant = patch.merchant;
+    if (patch.category !== undefined) clean.category = patch.category;
+    if (patch.description !== undefined) clean.description = patch.description;
+    if (patch.tags !== undefined) clean.tags = patch.tags;
+
+    const edits = readStore<Record<string, TransactionPatch>>(EDITS_KEY, {});
+    edits[id] = { ...edits[id], ...clean };
+    writeStore(EDITS_KEY, edits);
+
+    return monthRows(monthOf(base.occurred_at)).find((t) => t.id === id)!;
+}
+
 async function mockGet(path: string, params: Record<string, string | undefined>): Promise<unknown> {
     await new Promise((res) => setTimeout(res, 200 + Math.random() * 300)); // feel real latency / skeletons
 
@@ -288,21 +414,13 @@ async function mockGet(path: string, params: Record<string, string | undefined>)
             return Array.from({ length: 12 }, (_, i) => {
                 const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
                 const mo = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-                return { month: mo, transaction_count: genMonth(mo).length } satisfies MonthInfo;
+                return { month: mo, transaction_count: monthRows(mo).length } satisfies MonthInfo;
             });
         }
         case "/api/dashboard":
             return mockDashboard(needMonth());
-        case "/api/transactions": {
-            const rows = genMonth(needMonth());
-            const offset = Number(params.cursor ?? 0);
-            const limit = Number(params.limit ?? 100);
-            const next = offset + limit;
-            return {
-                items: rows.slice(offset, next),
-                next_cursor: next < rows.length ? String(next) : null,
-            } satisfies TransactionPage;
-        }
+        case "/api/transactions":
+            return mockListTransactions({ ...params, month: needMonth() });
     }
     throw new Error(`404 Not Found (mock): ${path}`);
 }
@@ -316,3 +434,37 @@ export const fetchDashboard = (month: string) => get<DashboardData>("/api/dashbo
 /** GET /api/transactions?month=YYYY-MM&limit=100&cursor=... -> TransactionPage (newest first) */
 export const fetchTransactions = (month: string, cursor: string | null, limit = 100) =>
     get<TransactionPage>("/api/transactions", { month, limit: String(limit), cursor: cursor ?? undefined });
+
+/* --------------------------- Formatting --------------------------- */
+
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const inrCompact = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    notation: "compact",
+    maximumFractionDigits: 1,
+});
+
+export const formatINR = (minor: number) => inr.format(minor / 100);
+export const formatINRCompact = (rupees: number) => inrCompact.format(rupees);
+
+export function currentMonth(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+
+export function monthLabel(month: string): string {
+    const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1);
+    return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
+
+export const dayLabel = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+
+export const timeLabel = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+
+/** Percent change; null when there is no baseline */
+export function pctChange(cur: number, prev: number): number | null {
+    return prev === 0 ? null : ((cur - prev) / prev) * 100;
+}

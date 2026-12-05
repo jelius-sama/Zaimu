@@ -8,7 +8,7 @@ import { Loading } from "solid-js";
 import { lazy } from "solid-js";
 import { createRouter } from "@solidjs/router";
 import { Toaster } from "./components/toast";
-import { HomeIcon, BarChart3Icon, ChartCandlestickIcon } from '@lucide/solid';
+import { BarChart3Icon, ChartCandlestickIcon, ReceiptJapaneseYenIcon, CreditCardIcon, SettingsIcon } from '@lucide/solid';
 import { useLocation } from "@solidjs/router";
 import { For } from "solid-js";
 import {
@@ -34,24 +34,24 @@ const ITEMS = [
         icon: BarChart3Icon,
     },
     {
+        title: "Funds",
+        url: "/funds",
+        icon: ReceiptJapaneseYenIcon,
+    },
+    {
         title: "Investments",
         url: "/investments",
         icon: ChartCandlestickIcon,
     },
     {
-        title: "Ledger",
-        url: "/ledger",
-        icon: HomeIcon,
-    },
-    {
-        title: "Insights",
-        url: "/insights",
-        icon: HomeIcon,
+        title: "Transactions",
+        url: "/transactions",
+        icon: CreditCardIcon,
     },
     {
         title: "Settings",
         url: "/settings",
-        icon: HomeIcon,
+        icon: SettingsIcon,
     },
 ];
 
@@ -60,6 +60,8 @@ export const Router = createRouter({
         { path: "/", component: lazy(() => import("./pages/dashboard")) },
         { path: "/settings", component: lazy(() => import("./pages/error")) },
         { path: "/investments/:tab?", component: lazy(() => import("./pages/investment")) },
+        { path: "/funds/:tab?", component: lazy(() => import("./pages/funds")) },
+        { path: "/transactions", component: lazy(() => import("./pages/transactions")) },
         { path: "*404", component: lazy(() => import("./pages/not-found")) },
     ],
 });
