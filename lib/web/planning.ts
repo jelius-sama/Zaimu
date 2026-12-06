@@ -67,13 +67,7 @@ export interface PlanningData {
 
 /* ------------------------------- API ------------------------------- */
 
-/** Path prefixes still served by the localStorage mock. Remove one when the real route ships. */
-const MOCKED_PREFIXES = ["/api/planning"];
-
-async function call<T>(method: Verb, path: string, body?: unknown): Promise<T> {
-    if (MOCKED_PREFIXES.some((p) => path.startsWith(p))) return (await mockCall(method, path, body)) as T;
-    return http<T>(method, path, {}, body);
-}
+const call = <T>(method: Verb, path: string, body?: unknown) => http<T>(method, path, {}, body);
 
 /** GET    /api/planning               -> PlanningData */
 export const fetchPlanning = () => call<PlanningData>("GET", "/api/planning");
@@ -207,93 +201,4 @@ export function projectPortfolio(plans: SipPlan[], opts: ProjectionOptions): Pro
         points,
         per_plan: state.map(({ id, name, invested, value }) => ({ id, name, invested, value })),
     };
-}
-
-/* ------------------------- localStorage mock ------------------------- *
- * Acts like the server: GET reads, POST/PUT/DELETE mutate, everything    *
- * persists in localStorage. Delete this section when the server lands.   *
- * --------------------------------------------------------------------- */
-
-const STORE_KEY = "zaimu:mock:planning:v1";
-
-const newId = () =>
-    globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
-function seed(): PlanningData {
-    return {
-        settings: { monthly_income_minor: 5_200_000 },
-        plans: [
-            { id: newId(), name: "Nifty 50 index fund", instrument: "index_fund", monthly_minor: 1_000_000, step_up_pct: 10, expected_return_pct: 12, current_value_minor: 15_000_000 },
-            { id: newId(), name: "Flexi cap fund", instrument: "equity_mf", monthly_minor: 500_000, step_up_pct: 10, expected_return_pct: 13, current_value_minor: 6_000_000 },
-            { id: newId(), name: "PPF", instrument: "ppf", monthly_minor: 300_000, step_up_pct: 0, expected_return_pct: 7.1, current_value_minor: 12_000_000 },
-            { id: newId(), name: "Gold ETF", instrument: "gold", monthly_minor: 200_000, step_up_pct: 0, expected_return_pct: 8, current_value_minor: 2_500_000 },
-        ],
-        goals: [
-            { id: newId(), name: "Emergency fund", target_minor: 30_000_000, target_date: monthsFromNow(18), current_minor: 9_000_000, monthly_minor: 1_000_000, expected_return_pct: 6.5 },
-            { id: newId(), name: "House down payment", target_minor: 250_000_000, target_date: monthsFromNow(72), current_minor: 20_000_000, monthly_minor: 1_500_000, expected_return_pct: 11 },
-            { id: newId(), name: "Laptop upgrade", target_minor: 12_000_000, target_date: monthsFromNow(10), current_minor: 2_000_000, monthly_minor: 500_000, expected_return_pct: 6 },
-        ],
-    };
-}
-
-function load(): PlanningData {
-    try {
-        const raw = localStorage.getItem(STORE_KEY);
-        if (raw) return JSON.parse(raw) as PlanningData;
-    } catch {
-        /* corrupted or unavailable: fall through to a fresh seed */
-    }
-    const fresh = seed();
-    persist(fresh);
-    return fresh;
-}
-
-function persist(db: PlanningData) {
-    try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(db));
-    } catch {
-        /* quota / private mode: mutations then last for this page load only */
-    }
-}
-
-async function mockCall(method: Verb, path: string, body: unknown): Promise<unknown> {
-    await new Promise((res) => setTimeout(res, 120 + Math.random() * 180));
-    const db = load();
-
-    if (method === "GET" && path === "/api/planning") return db;
-
-    if (method === "PUT" && path === "/api/planning/settings") {
-        db.settings = body as PlanSettings;
-        persist(db);
-        return db.settings;
-    }
-
-    const m = /^\/api\/planning\/(plans|goals)(?:\/([^/]+))?$/.exec(path);
-    if (m) {
-        const list = db[m[1] as "plans" | "goals"] as { id: string; }[];
-        const id = m[2];
-
-        if (method === "POST" && !id) {
-            const item = { ...(body as object), id: newId() };
-            list.push(item);
-            persist(db);
-            return item;
-        }
-
-        const i = id ? list.findIndex((x) => x.id === id) : -1;
-        if (id && i < 0) throw new Error("404 Not Found (mock)");
-
-        if (method === "PUT" && id) {
-            list[i] = { ...(body as object), id };
-            persist(db);
-            return list[i];
-        }
-        if (method === "DELETE" && id) {
-            list.splice(i, 1);
-            persist(db);
-            return undefined;
-        }
-    }
-
-    throw new Error(`404 Not Found (mock): ${method} ${path}`);
 }
