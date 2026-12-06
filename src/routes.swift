@@ -5,18 +5,23 @@
 
 import Cutil
 import Handler
-import Web
 import Shim
+import Web
 
-let HandleRegistry:
+private var isHandleRegistryInitialized: Swift.Bool = false
+private var isDynamicRegistryInitialized: Swift.Bool = false
+private var isWildcardRegistryInitialized: Swift.Bool = false
+
+internal var HandleRegistry:
     Dictionary<String, Dictionary<Method, (Optional<UnsafeMutableRawPointer>) -> Result>> = {
+        isHandleRegistryInitialized = true
+
         var routes:
             Dictionary<String, Dictionary<Method, (Optional<UnsafeMutableRawPointer>) -> Result>> =
                 [
-                    // TODO: Depending on auth state of the user we may need to forward this request to downstream service
                     string.new("/"): [
                         Method.GET: Handler.web.home,
-                        Method.POST: TestHandler.post,  // or Handler.test.post (from import Handler, uses C header through modulemap)
+                        Method.POST: TestHandler.post,
                     ],
                     string.new("/api/months"): [
                         Method.GET: Handler.zaimu.getMonths
@@ -57,10 +62,12 @@ let HandleRegistry:
                 let mime = asset.mime
 
                 routes[string.new(path), default: Dictionary.init()][.GET] = { r in
-                    guard let req = r?.assumingMemoryBound(to: Request.self).pointee,
-                        let ctx = req.Context
-                    else {
+                    guard let r else {
                         return result.err("empty request pointer received")
+                    }
+                    let req = r.assumingMemoryBound(to: Request.self).pointee
+                    guard let ctx = req.Context else {
+                        return result.err("empty request context received")
                     }
 
                     Server.static_bytes(ctx, 200, data, len, mime)
@@ -72,51 +79,80 @@ let HandleRegistry:
         return routes
     }()
 
-let DynamicHandleRegistry: Array<DynamicRouteHandle> = [
-    DynamicRouteHandle(
-        Path: string.new("/api/{test}/handler"),
-        Method: [
-            Method.GET: TestHandler.get  // or Handler.test.post (from import Handler, uses C header through modulemap)
-        ]),
-    DynamicRouteHandle(
-        Path: string.new("/api/transactions/{id}"),
-        Method: [
-            Method.PATCH: Handler.zaimu.patchTransactionData
-        ]),
-    DynamicRouteHandle(
-        Path: string.new("/api/planning/plans/{id}"),
-        Method: [
-            Method.PUT: Handler.zaimu.putPlanningPlans,
-            Method.DELETE: Handler.zaimu.deletePlanningPlans,
-        ]),
-    DynamicRouteHandle(
-        Path: string.new("/api/planning/goals/{id}"),
-        Method: [
-            Method.PUT: Handler.zaimu.putPlanningGoals,
-            Method.DELETE: Handler.zaimu.deletePlanningGoals,
-        ]),
-    DynamicRouteHandle(
-        Path: string.new("/api/funds/{id}"),
-        Method: [
-            Method.PUT: Handler.zaimu.putFunds,
-            Method.DELETE: Handler.zaimu.deleteFunds,
-        ]),
-]
+internal var DynamicHandleRegistry: Array<DynamicRouteHandle> = {
+    isDynamicRegistryInitialized = true
 
-let WildcardHandleRegistry: Array<WildcardRouteHandle> = [
-    WildcardRouteHandle(
-        Path: string.new("/assets/**"),
-        Method: [
-            Method.GET: StaticAssetsHandler.get
-        ])
-    // WildcardRouteHandle(
-    //     Path: string.new("/**.jpg"),
-    //     Method: [
-    //         Method.GET: TestHandler.get
-    //     ]),
-    // WildcardRouteHandle(
-    //     Path: string.new("/**/media/*.mkv"),
-    //     Method: [
-    //         Method.GET: TestHandler.get
-    //     ]),
-]
+    return [
+        DynamicRouteHandle(
+            Path: string.new("/api/{test}/handler"),
+            Method: [
+                Method.GET: TestHandler.get
+            ]),
+        DynamicRouteHandle(
+            Path: string.new("/api/transactions/{id}"),
+            Method: [
+                Method.PATCH: Handler.zaimu.patchTransactionData
+            ]),
+        DynamicRouteHandle(
+            Path: string.new("/api/planning/plans/{id}"),
+            Method: [
+                Method.PUT: Handler.zaimu.putPlanningPlans,
+                Method.DELETE: Handler.zaimu.deletePlanningPlans,
+            ]),
+        DynamicRouteHandle(
+            Path: string.new("/api/planning/goals/{id}"),
+            Method: [
+                Method.PUT: Handler.zaimu.putPlanningGoals,
+                Method.DELETE: Handler.zaimu.deletePlanningGoals,
+            ]),
+        DynamicRouteHandle(
+            Path: string.new("/api/funds/{id}"),
+            Method: [
+                Method.PUT: Handler.zaimu.putFunds,
+                Method.DELETE: Handler.zaimu.deleteFunds,
+            ]),
+    ]
+}()
+
+internal var WildcardHandleRegistry: Array<WildcardRouteHandle> = {
+    isWildcardRegistryInitialized = true
+
+    return [
+        WildcardRouteHandle(
+            Path: string.new("/assets/**"),
+            Method: [
+                Method.GET: StaticAssetsHandler.get
+            ])
+    ]
+}()
+
+func destroyRouteRegistry() {
+    if isHandleRegistryInitialized {
+        let keys = Array<String>(HandleRegistry.keys)
+        HandleRegistry.removeAll(keepingCapacity: false)
+        for var key in keys {
+            string.destroy(&key)
+        }
+        isHandleRegistryInitialized = false
+    }
+
+    if isDynamicRegistryInitialized {
+        let entries = DynamicHandleRegistry
+        DynamicHandleRegistry.removeAll(keepingCapacity: false)
+        for entry in entries {
+            var path = entry.Path
+            string.destroy(&path)
+        }
+        isDynamicRegistryInitialized = false
+    }
+
+    if isWildcardRegistryInitialized {
+        let entries = WildcardHandleRegistry
+        WildcardHandleRegistry.removeAll(keepingCapacity: false)
+        for entry in entries {
+            var path = entry.Path
+            string.destroy(&path)
+        }
+        isWildcardRegistryInitialized = false
+    }
+}

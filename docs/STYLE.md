@@ -156,3 +156,22 @@ import EmbeddedGlibc
 import Handler
 import Shim
 ```
+
+### 6. Leverage Implicit Type & C-String Inference
+When Swift can automatically infer a type or implicitly bridge a string literal to a C pointer (`UnsafePointer<CChar>`), avoid redundant `.withCString` closures or explicit intermediate conversions.
+
+```swift
+// Preferred
+let filePtr = fopen("/etc/mime.types", "re")
+guard let filePtr else {
+    ...
+}
+
+// Avoid
+let filePtr = "/etc/mime.types".withCString { cPath in
+    fopen(cPath, "re")
+}
+guard let filePtr else {
+    ...
+}
+```

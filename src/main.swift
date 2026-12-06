@@ -7,6 +7,7 @@ import Cutil
 import Shim
 import Handler
 import SQLite
+import Util
 
 func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, body: String) {
     var routingResult = Route(req: req, method: method, path: path, body: body)
@@ -37,6 +38,11 @@ func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, b
 
     Handler.initialize()
     Server.start("0.0.0.0", 8080, handleRequest)
+
+    logInfo("Cleaning up server state, opened connections, etc...")
+    destroyRouteRegistry()
+    Util.mime.cleanup()
+    Database.close()
 
     Logger.shared.removeCallback(fileHandle)
     Logger.shared.shutdown()

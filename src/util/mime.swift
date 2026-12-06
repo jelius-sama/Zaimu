@@ -38,7 +38,7 @@ private func internMimeMap(_ rawMap: Dictionary<Swift.String, Swift.String>)
     return finalMap
 }
 
-private let mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
+private var mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
     var tempMap: Dictionary<Swift.String, Swift.String> = [
         "html": "text/html; charset=utf-8",
         "htm": "text/html; charset=utf-8",
@@ -136,9 +136,29 @@ private let mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
     return defaultMimeType
 }
 
+@c private func cleanup_mime_types() {
+    if mimeTypesMap.isEmpty {
+        return
+    }
+
+    // Deduplicate shared pointers before freeing to prevent double-free
+    var uniquePointers: Set<UnsafeMutableRawPointer> = Set.init()
+    for (_, ptr) in mimeTypesMap {
+        uniquePointers.insert(UnsafeMutableRawPointer(mutating: ptr))
+    }
+
+    // Clear the map first so no dangling pointers remain accessible
+    mimeTypesMap.removeAll(keepingCapacity: false)
+
+    for rawPtr in uniquePointers {
+        free(rawPtr)
+    }
+}
+
 // FIXME: This does not belong to this file
 let Util = UtilNamespace(
     mime: Mime(
         detect: detect_mime_type,
+        cleanup: cleanup_mime_types,
     )
 )

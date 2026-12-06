@@ -8,6 +8,7 @@
 
 typedef struct {
     const char *(*detect)(const char *);
+    void (*cleanup)(void);
 } Mime;
 
 typedef struct {
