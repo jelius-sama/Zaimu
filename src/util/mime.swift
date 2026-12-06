@@ -4,10 +4,42 @@
  */
 
 import EmbeddedGlibc
+import Util
 
-private let mimeTypesMap: Dictionary<Swift.String, Swift.String> = {
-    // Minimal fallback in case /etc/mime.types is absent
-    var map: Dictionary<Swift.String, Swift.String> = [
+private let defaultMimeType: UnsafePointer<CChar> = {
+    let staticStr: StaticString = "application/octet-stream"
+    return UnsafeRawPointer(staticStr.utf8Start).assumingMemoryBound(to: CChar.self)
+}()
+
+private func makePermanentCString(_ s: Swift.String) -> UnsafePointer<CChar> {
+    guard let ptr = strdup(s) else {
+        fatalError("Out of memory duplicating MIME type string")
+    }
+    return UnsafePointer(ptr)
+}
+
+private func internMimeMap(_ rawMap: Dictionary<Swift.String, Swift.String>)
+    -> Dictionary<Swift.String, UnsafePointer<CChar>>
+{
+    var internedPool: Dictionary<Swift.String, UnsafePointer<CChar>> = Dictionary.init()
+    var finalMap: Dictionary<Swift.String, UnsafePointer<CChar>> = Dictionary.init()
+    finalMap.reserveCapacity(rawMap.count)
+
+    for (ext, mime) in rawMap {
+        if let existingPtr = internedPool[mime] {
+            finalMap[ext] = existingPtr
+        } else {
+            let newPtr = makePermanentCString(mime)
+            internedPool[mime] = newPtr
+            finalMap[ext] = newPtr
+        }
+    }
+
+    return finalMap
+}
+
+private let mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
+    var tempMap: Dictionary<Swift.String, Swift.String> = [
         "html": "text/html; charset=utf-8",
         "htm": "text/html; charset=utf-8",
         "css": "text/css; charset=utf-8",
@@ -30,11 +62,11 @@ private let mimeTypesMap: Dictionary<Swift.String, Swift.String> = {
         fopen(cPath, "re")
     }
     guard let filePtr else {
-        return map
+        return internMimeMap(tempMap)
     }
     defer { fclose(filePtr) }
 
-    var lineBuf = Array<CChar>(repeating: 0, count: 4096)
+    var lineBuf: Array<CChar> = Array.init(repeating: 0, count: 4096)
     while fgets(&lineBuf, Int32(lineBuf.count), filePtr) != nil {
         let rawLine = Swift.String(cString: lineBuf)
 
@@ -68,30 +100,45 @@ private let mimeTypesMap: Dictionary<Swift.String, Swift.String> = {
 
         for i in 1..<tokens.count {
             let ext = Swift.String(tokens[i]).lowercased()
-            map[ext] = mimeValue
+            tempMap[ext] = mimeValue
         }
     }
 
-    return map
+    return internMimeMap(tempMap)
 }()
 
-public func detectMimeType(_ path: Swift.String) -> Swift.String {
+@c private func detect_mime_type(path: Optional<UnsafePointer<CChar>>)
+    -> Optional<UnsafePointer<CChar>>
+{
+    guard let path else {
+        return defaultMimeType
+    }
+
+    let pathStr = Swift.String(cString: path)
+
     // Extract filename after last '/'
     let filename: Substring
-    if let slashIdx = path.lastIndex(of: "/") {
-        filename = path[path.index(after: slashIdx)...]
+    if let slashIdx = pathStr.lastIndex(of: "/") {
+        filename = pathStr[pathStr.index(after: slashIdx)...]
     } else {
-        filename = path[...]
+        filename = pathStr[...]
     }
 
     // Extract extension after last '.'
     guard let dotIdx = filename.lastIndex(of: "."), dotIdx != filename.startIndex else {
-        return "application/octet-stream"
+        return defaultMimeType
     }
 
     let ext = Swift.String(filename[filename.index(after: dotIdx)...]).lowercased()
     if let matched = mimeTypesMap[ext] {
         return matched
     }
-    return "application/octet-stream"
+    return defaultMimeType
 }
+
+// FIXME: This does not belong to this file
+let Util = UtilNamespace(
+    mime: Mime(
+        detect: detect_mime_type,
+    )
+)

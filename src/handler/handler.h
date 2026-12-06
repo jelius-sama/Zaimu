@@ -9,6 +9,7 @@
 #include "auth/auth.h"
 #include "test/test.h"
 #include "web/web.h"
+#include "zaimu/zaimu.h"
 
 typedef struct {
     Result (*get)(void *);
@@ -20,12 +21,14 @@ typedef struct {
     WebHandlerNamespace web;
     AuthHandlerNamespace auth;
     StaticAssetsHandlerNamespace assets;
+    ZaimuHandlerNamespace zaimu;
 } HandlerNamespace;
 
-extern HandlerNamespace Handler;
-extern TestHandlerNamespace TestHandler;
-extern WebHandlerNamespace WebHandler;
-extern StaticAssetsHandlerNamespace StaticAssetsHandler;
-extern AuthHandlerNamespace AuthHandler;
+extern const HandlerNamespace Handler;
+extern const TestHandlerNamespace TestHandler;
+extern const WebHandlerNamespace WebHandler;
+extern const StaticAssetsHandlerNamespace StaticAssetsHandler;
+extern const AuthHandlerNamespace AuthHandler;
+extern const ZaimuHandlerNamespace ZaimuHandler;
 
 #endif // HANDLER_H_

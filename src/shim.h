@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AuthAPIPrefix "/_selfauth/api"
+#define APIPrefix "/api/"
 
 // A compiler bug on version 6.3.2 makes it not possible to use `string.vsprint`
 // from swift side, we use `cutil_vsprint_bridge` as a temporary workaround
@@ -36,6 +36,7 @@ typedef struct {
     void (*static_bytes)(HttpRequest *, uint16_t, const void *, size_t,
                          const char *);
     void (*html)(HttpRequest *, uint16_t, const char *);
+    String (*query)(HttpRequest *req, const char *);
 } ServerNamespace;
 
 extern const ServerNamespace Server;

@@ -7,6 +7,7 @@ import Cutil
 import EmbeddedGlibc
 import Handler
 import Shim
+import Util
 
 private let assetRootDir: Swift.String = {
     if Zaimu.build == Release {
@@ -133,12 +134,10 @@ private func sanitizeAssetPath(_ rawUrlPath: Swift.String) -> Optional<Swift.Str
     }
 
     let fileSize = Int(fileStat.st_size)
-    let mime = detectMimeType(resolvedPath)
+    let mime = Util.mime.detect(resolvedPath)
 
     if fileSize == 0 {
-        mime.withCString { mimePtr in
-            Server.bytes(ctx, 200, nil, 0, mimePtr)
-        }
+        Server.bytes(ctx, 200, nil, 0, mime)
         return result.ok_ptr(nil)
     }
 
@@ -161,10 +160,7 @@ private func sanitizeAssetPath(_ rawUrlPath: Swift.String) -> Optional<Swift.Str
         return result.err("failed to read asset file")
     }
 
-    mime.withCString { mimePtr in
-        Server.bytes(ctx, 200, buf, totalRead, mimePtr)
-    }
-
+    Server.bytes(ctx, 200, buf, totalRead, mime)
     return result.ok_ptr(nil)
 }
 

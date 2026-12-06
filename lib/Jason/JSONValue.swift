@@ -62,7 +62,8 @@ extension JSONValue {
     public var int64Value: Int64? {
         switch self {
         case .integer(let v): return v
-        case .float(let d) where d.rounded() == d
+        case .float(let d)
+        where d.rounded() == d
             && d >= Double(Int64.min) && d <= Double(Int64.max):
             return Int64(d)
         default: return nil

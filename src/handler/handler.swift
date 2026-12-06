@@ -11,6 +11,7 @@ let Handler = HandlerNamespace(
     web: WebHandler,
     auth: AuthHandler,
     assets: StaticAssetsHandler,
+    zaimu: ZaimuHandler,
 )
 
 func init_handler() {

@@ -22,4 +22,8 @@
 #include <time.h>
 #include <unistd.h>
 
+static inline int zaimu_errno(void) { return errno; }
+
+static inline void zaimu_set_errno(int err) { errno = err; }
+
 #endif // EMBEDDED_GLIBC_H_

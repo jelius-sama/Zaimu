@@ -6,6 +6,7 @@
 import Cutil
 import Shim
 import Handler
+import SQLite
 
 func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, body: String) {
     var routingResult = Route(req: req, method: method, path: path, body: body)
@@ -32,6 +33,7 @@ func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, b
     logOk(
         "Zaimu version \(Zaimu.version.major).\(Zaimu.version.minor).\(Zaimu.version.patch) \(Zaimu.build == Release ? "release" : "debug") build"
     )
+    Database.open()
 
     Handler.initialize()
     Server.start("0.0.0.0", 8080, handleRequest)

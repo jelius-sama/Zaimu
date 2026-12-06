@@ -36,7 +36,7 @@ private struct SignInRequest {
         return result.ok_ptr(nil)  // not really an error that caller should be bothered with
     }
 
-    guard let obj = try? JSONObject(from: parsed),
+    guard let obj = try? JSONObject(from: parsed),  // this code is no-go, you are to identify why and to not let this slip in (don't attempt to fix this specifically)
         let ident: UInt8 = obj.ident,
         let email: Swift.String = obj.email,
         let password: Swift.String = obj.password

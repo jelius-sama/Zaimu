@@ -125,8 +125,8 @@ public func destroyPathParam(ctx: Optional<UnsafeMutableRawPointer>) {
 
 func Route(req: Optional<OpaquePointer>, method: String, path: String, body: String) -> Result {
     let currentMethod = Method.from(x: method)
-    let isAuthRequest: Bool = withUnsafePointer(to: path) { p in
-        withUnsafePointer(to: AuthAPIPrefix) { prefix in
+    let isAPIRequest: Bool = withUnsafePointer(to: path) { p in
+        withUnsafePointer(to: APIPrefix) { prefix in
             string.has_prefix(
                 UnsafeMutablePointer(mutating: p), UnsafeMutablePointer(mutating: prefix),
                 StringFlags(
@@ -135,7 +135,7 @@ func Route(req: Optional<OpaquePointer>, method: String, path: String, body: Str
         }
     }
 
-    if isAuthRequest {
+    if isAPIRequest {
         logInfo("Zaimu API Request @", String.into(method), String.into(path))
     }
 
@@ -230,7 +230,7 @@ func Route(req: Optional<OpaquePointer>, method: String, path: String, body: Str
         }
     }
 
-    if isAuthRequest {
+    if isAPIRequest {
         Server.text(req, 404, "Not Found\n")
     } else {
         let r = Request(

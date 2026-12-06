@@ -18,20 +18,31 @@ let HandleRegistry:
                         Method.GET: Handler.web.home,
                         Method.POST: TestHandler.post,  // or Handler.test.post (from import Handler, uses C header through modulemap)
                     ],
-                    string.new("/_selfauth/error"): [
-                        Method.GET: Handler.web.error
+                    string.new("/api/months"): [
+                        Method.GET: Handler.zaimu.getMonths
                     ],
-                    string.new("/_selfauth/blocked"): [
-                        Method.GET: Handler.web.blocked
+                    string.new("/api/dashboard"): [
+                        Method.GET: Handler.zaimu.getDashboardData
                     ],
-                    string.new("/_selfauth/api/sign-in"): [
-                        Method.POST: Handler.auth.signIn
+                    string.new("/api/transactions"): [
+                        Method.GET: Handler.zaimu.getTransactionData,
+                        Method.POST: Handler.zaimu.postTransactionData,
                     ],
-                    string.new("/_selfauth/api/otp"): [
-                        Method.POST: TestHandler.post
+                    string.new("/api/planning"): [
+                        Method.GET: Handler.zaimu.getPlanningData
                     ],
-                    string.new("/_selfauth/api/pow"): [
-                        Method.POST: TestHandler.post
+                    string.new("/api/planning/settings"): [
+                        Method.PUT: Handler.zaimu.putPlanningSettings
+                    ],
+                    string.new("/api/planning/plans"): [
+                        Method.POST: Handler.zaimu.postPlanningPlans
+                    ],
+                    string.new("/api/planning/goals"): [
+                        Method.POST: Handler.zaimu.postPlanningGoals
+                    ],
+                    string.new("/api/funds"): [
+                        Method.GET: Handler.zaimu.getFunds,
+                        Method.POST: Handler.zaimu.postFunds,
                     ],
                 ]
 
@@ -66,7 +77,30 @@ let DynamicHandleRegistry: Array<DynamicRouteHandle> = [
         Path: string.new("/api/{test}/handler"),
         Method: [
             Method.GET: TestHandler.get  // or Handler.test.post (from import Handler, uses C header through modulemap)
-        ])
+        ]),
+    DynamicRouteHandle(
+        Path: string.new("/api/transactions/{id}"),
+        Method: [
+            Method.PATCH: Handler.zaimu.patchTransactionData
+        ]),
+    DynamicRouteHandle(
+        Path: string.new("/api/planning/plans/{id}"),
+        Method: [
+            Method.PUT: Handler.zaimu.putPlanningPlans,
+            Method.DELETE: Handler.zaimu.deletePlanningPlans,
+        ]),
+    DynamicRouteHandle(
+        Path: string.new("/api/planning/goals/{id}"),
+        Method: [
+            Method.PUT: Handler.zaimu.putPlanningGoals,
+            Method.DELETE: Handler.zaimu.deletePlanningGoals,
+        ]),
+    DynamicRouteHandle(
+        Path: string.new("/api/funds/{id}"),
+        Method: [
+            Method.PUT: Handler.zaimu.putFunds,
+            Method.DELETE: Handler.zaimu.deleteFunds,
+        ]),
 ]
 
 let WildcardHandleRegistry: Array<WildcardRouteHandle> = [

@@ -32,3 +32,14 @@ module EmbeddedGlibc {
     header "@CMAKE_CURRENT_SOURCE_DIR@/glibc.h"
     export *
 }
+
+module Util {
+    header "@CMAKE_CURRENT_SOURCE_DIR@/src/util/util.h"
+    export *
+}
+
+module SQLite [system] {
+    header "@CMAKE_CURRENT_SOURCE_DIR@/src/database/database.h"
+    link "sqlite3"
+    export *
+}

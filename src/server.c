@@ -108,6 +108,82 @@ static inline void server_send_static_bytes(HttpRequest *req, uint16_t status,
                    .dealloc = NULL, .finish = 1);
 }
 
+static inline int hex_val(char c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    return -1;
+}
+
+static inline size_t url_decode(char *dst, const char *src, size_t len) {
+    size_t out = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (src[i] == '+') {
+            dst[out++] = ' ';
+        } else if (src[i] == '%' && i + 2 < len) {
+            int hi = hex_val(src[i + 1]);
+            int lo = hex_val(src[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                dst[out++] = (char)((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+            dst[out++] = src[i];
+        } else {
+            dst[out++] = src[i];
+        }
+    }
+    dst[out] = '\0';
+    return out;
+}
+
+// Returns an allocated String (caller must destroy) or {NULL, 0} if not found
+static inline String server_get_query_param(HttpRequest *req, const char *key) {
+    if (!req || !key)
+        return (String){NULL, 0};
+
+    fio_str_info_s q = fio_http_query((fio_http_s *)req);
+    if (!q.buf || q.len == 0)
+        return (String){NULL, 0};
+
+    size_t key_len = strlen(key);
+    const char *p = q.buf;
+    const char *end = q.buf + q.len;
+
+    while (p < end) {
+        const char *amp = memchr(p, '&', (size_t)(end - p));
+        const char *pair_end = amp ? amp : end;
+        const char *eq = memchr(p, '=', (size_t)(pair_end - p));
+
+        size_t k_len = eq ? (size_t)(eq - p) : (size_t)(pair_end - p);
+        if (k_len == key_len && memcmp(p, key, key_len) == 0) {
+            if (!eq) {
+                // Key exists with no value (e.g. "?flag")
+                return string.new("");
+            }
+            const char *val_start = eq + 1;
+            size_t val_len = (size_t)(pair_end - val_start);
+
+            char *decoded = malloc(val_len + 1);
+            if (!decoded)
+                return (String){NULL, 0};
+
+            size_t decoded_len = url_decode(decoded, val_start, val_len);
+            String res = string.new(decoded); // or wrap directly depending on
+                                              // cutil's String ownership
+            free(decoded);
+            return res;
+        }
+
+        p = amp ? amp + 1 : end;
+    }
+
+    return (String){NULL, 0};
+}
+
 const ServerNamespace Server = {
     .start = server_start,
     .json = server_send_json,
@@ -115,4 +191,5 @@ const ServerNamespace Server = {
     .bytes = server_send_bytes,
     .static_bytes = server_send_static_bytes,
     .html = server_send_html,
+    .query = server_get_query_param,
 };

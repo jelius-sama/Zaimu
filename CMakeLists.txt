@@ -80,8 +80,23 @@ add_executable(${TARGET_NAME}
     src/handler/auth/pow.swift
     src/handler/auth/otp.swift
     src/handler/web/web.swift
+    src/handler/zaimu/get_months.swift
+    src/handler/zaimu/get_dashboard.swift
+    src/handler/zaimu/get_transaction.swift
+    src/handler/zaimu/patch_transaction.swift
+    src/handler/zaimu/post_transaction.swift
+    src/handler/zaimu/get_planning.swift
+    src/handler/zaimu/put_planning.swift
+    src/handler/zaimu/post_planning.swift
+    src/handler/zaimu/delete_planning.swift
+    src/handler/zaimu/get_funds.swift
+    src/handler/zaimu/post_funds.swift
+    src/handler/zaimu/put_funds.swift
+    src/handler/zaimu/delete_funds.swift
+    src/handler/zaimu/zaimu.swift
     src/util/json.swift
     src/util/mime.swift
+    src/database/init.swift
     ${JasonSources}
 )
 
