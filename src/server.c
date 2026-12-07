@@ -10,6 +10,8 @@
 #include <unistd.h>
 
 static HttpRouteHandler app_handler = NULL;
+static fio_io_async_s bg_worker_queue = {0};
+static bool bg_worker_attached = false;
 
 static inline void on_http_request(fio_http_s *req) {
     if (!app_handler)
@@ -47,6 +49,41 @@ static inline void server_start(const char *host, const uint16_t port,
     fio_http_listen(binding.data, .on_http = on_http_request);
     fio_io_start(0);
     string.destroy(&binding);
+}
+
+static void run_on_worker_thread(void *udata1, void *udata2) {
+    (void)udata2;
+    ScheduledTaskFn task = (ScheduledTaskFn)udata1;
+    if (task) {
+        task();
+    }
+}
+
+static int run_periodic_on_worker_thread(void *udata1, void *udata2) {
+    (void)udata2;
+    ScheduledTaskFn task = (ScheduledTaskFn)udata1;
+    if (task) {
+        task();
+    }
+    return 0; // Keep repeating indefinitely
+}
+
+void server_schedule_periodic(uint64_t interval_ms, ScheduledTaskFn task) {
+    if (!task)
+        return;
+
+    if (!bg_worker_attached) {
+        fio_io_async_attach(&bg_worker_queue, 1);
+        bg_worker_attached = true;
+    }
+
+    // Enqueue startup run onto the async worker queue
+    fio_io_async(&bg_worker_queue, run_on_worker_thread, (void *)task, NULL);
+
+    // Repeat every interval_ms directly on the async worker queue
+    fio_io_async_every(&bg_worker_queue, .fn = run_periodic_on_worker_thread,
+                       .udata1 = (void *)task, .every = interval_ms,
+                       .repetitions = -1);
 }
 
 static inline void server_send_data(HttpRequest *req, uint16_t status,
@@ -186,6 +223,7 @@ static inline String server_get_query_param(HttpRequest *req, const char *key) {
 
 const ServerNamespace Server = {
     .start = server_start,
+    .periodicSchedular = server_schedule_periodic,
     .json = server_send_json,
     .text = server_send_text,
     .bytes = server_send_bytes,

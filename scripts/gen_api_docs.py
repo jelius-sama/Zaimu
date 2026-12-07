@@ -455,37 +455,48 @@ def main() -> int:
     )
 
     # 14. GET /api/funds
-    s14, b14, c14 = run_curl("GET", f"{base}/api/funds")
+    s14, b14, c14 = run_curl("GET", f"{base}/api/funds?month={sample_month}")
     record(
         14,
         "GET",
         "/api/funds",
-        "Returns all budget funds in stable order with their linked category names.",
+        "Returns the requested month's funds (with computed `spent_minor`, `carry_in_minor`, and `remaining_minor`) plus `unfunded` expense categories. Copies the latest earlier month's plan on first access.",
         c14,
         s14,
         b14,
+        params=[
+            ("month", "query (optional)", "`YYYY-MM`, defaults to current IST month. Returns `400` if malformed or later than next IST month."),
+        ],
     )
 
     # 15. POST /api/funds
     fund_create_payload = {
-        "name": "DocGen Transport",
+        "name": "DocGen Commute",
         "monthly_minor": 400000,
-        "categories": ["Transport"],
+        "categories": ["DocGen Commute"],
+        "rollover": True,
     }
-    s15, b15, c15 = run_curl("POST", f"{base}/api/funds", fund_create_payload)
+    s15, b15, c15 = run_curl(
+        "POST", f"{base}/api/funds?month={sample_month}", fund_create_payload
+    )
     fund_id = json.loads(b15)["id"]
     record(
         15,
         "POST",
         "/api/funds",
-        "Creates a budget fund and links its categories (upserting category names case-insensitively).",
+        "Creates a new fund in the specified month and links its categories. Returns `201` in list-item shape.",
         c15,
         s15,
         b15,
+        params=[
+            ("month", "query (optional)", "`YYYY-MM`, defaults to current IST month. Returns `400` if malformed or later than next IST month."),
+        ],
         request_rules=[
-            "`name`: non-empty, max 120 chars.",
+            "`name`: non-empty, max 120 chars (duplicates allowed within a month).",
             "`monthly_minor`: integer >= 0.",
+            "`rollover`: optional boolean, defaults to `false`.",
             "`categories`: array of strings (1..60 chars each); may be empty for a pure reserve.",
+            "Returns `409` if any category is already claimed by another fund in that month.",
         ],
         request_payload=fund_create_payload,
         truncate=False,
@@ -493,37 +504,49 @@ def main() -> int:
 
     # 16. PUT /api/funds/:id
     fund_update_payload = {
-        "name": "DocGen Transport & Fuel",
+        "name": "DocGen Commute & Fuel",
         "monthly_minor": 500000,
-        "categories": ["Transport", "Fuel"],
+        "categories": ["DocGen Commute", "DocGen Fuel"],
     }
     s16, b16, c16 = run_curl(
-        "PUT", f"{base}/api/funds/{fund_id}", fund_update_payload
+        "PUT", f"{base}/api/funds/{fund_id}?month={sample_month}", fund_update_payload
     )
     record(
         16,
         "PUT",
         "/api/funds/:id",
-        "Replaces an existing fund and its category links. Returns `404` if unknown.",
+        "Replaces a fund's name, amount, categories, and optionally `rollover` for that month only. Returns `404` if not in that month.",
         c16,
         s16,
         b16,
-        params=[("id", "path (required)", "Numeric fund ID.")],
+        params=[
+            ("id", "path (required)", "Numeric fund ID."),
+            ("month", "query (optional)", "`YYYY-MM`, defaults to current IST month."),
+        ],
+        request_rules=[
+            "Omitting `rollover` preserves the fund's existing rollover flag for that month.",
+            "Returns `409` if any category is already claimed by another fund in that month.",
+        ],
         request_payload=fund_update_payload,
         truncate=False,
     )
 
     # 17. DELETE /api/funds/:id
-    s17, b17, c17 = run_curl("DELETE", f"{base}/api/funds/{fund_id}")
+    s17, b17, c17 = run_curl(
+        "DELETE", f"{base}/api/funds/{fund_id}?month={sample_month}"
+    )
     record(
         17,
         "DELETE",
         "/api/funds/:id",
-        "Deletes a fund (cascades `fund_categories`). Returns `204` on success or `404` if unknown.",
+        "Removes a fund from the specified month only (other months keep it). Drops the `funds` identity row if no month references it. Returns `204` or `404`.",
         c17,
         s17,
         b17,
-        params=[("id", "path (required)", "Numeric fund ID.")],
+        params=[
+            ("id", "path (required)", "Numeric fund ID."),
+            ("month", "query (optional)", "`YYYY-MM`, defaults to current IST month."),
+        ],
         truncate=False,
     )
 

@@ -11,10 +11,10 @@ import { currentMonth } from "./utils";
  * categories whose expenses are drawn from it. Money is integer paise.*
  *                                                                    *
  * TODO(funds):                                                        *
- * - [ ] Per-month allocations (today one recurring amount applies to  *
+ * - [X] Per-month allocations (today one recurring amount applies to  *
  *       every month, including past ones).                            *
- * - [ ] Rollover of unused balance into next month.                   *
- * - [ ] Move money between funds mid-month.                           *
+ * - [X] Rollover of unused balance into next month.                   *
+ * - [-] Move money between funds mid-month.                           *
  * - [ ] Explicit fund order endpoint (first fund to list a category   *
  *       wins when two funds claim it).                                *
  * - [ ] Server-side category -> fund matching so reports and the      *

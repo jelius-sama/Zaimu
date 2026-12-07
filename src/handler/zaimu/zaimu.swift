@@ -23,4 +23,5 @@ let ZaimuHandler = ZaimuHandlerNamespace(
     postFunds: api_funds_post,
     putFunds: api_funds_put,
     deleteFunds: api_funds_delete,
+    debitRecurringMandates: debit_recurring_mandates,
 )

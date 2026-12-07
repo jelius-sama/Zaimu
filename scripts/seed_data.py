@@ -16,7 +16,8 @@ What it creates (standard library only, no pip installs):
   * categories, tags and transaction_tags
   * ingest_events: the raw payload behind each ingested transaction, plus a few 'merged',
     'duplicate' and 'failed' events (skip with --no-events)
-  * planning settings, SIP plans, goals, funds, recurring rules and instrument metadata, but
+  * planning settings, SIP plans, goals, per-month funds (two with rollover on), recurring rules
+    with start dates, and instrument metadata, but
     only into tables that are still empty (skip with --no-config)
 
 Existing migrations are applied first if the database is new or behind.
@@ -30,6 +31,7 @@ import json
 import random
 import sqlite3
 import sys
+from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -90,14 +92,16 @@ RULES = [
     ("Mutual fund SIP", "Investments", 10000, "NETBANKING", [7], ["recurring"], "2025-01"),
 ]
 
+# (name, monthly rupees, categories, rollover on?, {first month: new monthly rupees})
+# Funds are planned per month; the changes show a budget being raised part-way through the history.
 FUNDS = [
-    ("Rent & bills", 11000, ["Housing", "Bills"]),
-    ("Food & groceries", 20000, ["Food", "Groceries"]),
-    ("Transport", 4000, ["Transport"]),
-    ("Shopping & fun", 8000, ["Shopping", "Entertainment"]),
-    ("Cash & misc", 3000, ["Cash"]),
-    ("Health", 2000, ["Health"]),
-    ("Investments", 10000, ["Investments"]),
+    ("Rent & bills", 11000, ["Housing", "Bills"], False, {}),
+    ("Food & groceries", 18000, ["Food", "Groceries"], True, {"2026-01": 20000}),
+    ("Transport", 4000, ["Transport"], False, {}),
+    ("Shopping & fun", 7000, ["Shopping", "Entertainment"], True, {"2025-10": 8000}),
+    ("Cash & misc", 3000, ["Cash"], False, {}),
+    ("Health", 2000, ["Health"], False, {}),
+    ("Investments", 10000, ["Investments"], False, {}),
 ]
 
 # (name, instrument, monthly rupees, step-up %, expected return %, invested rupees)
@@ -155,8 +159,8 @@ def apply_migrations(conn: sqlite3.Connection, schema_dir: Path) -> None:
 
 
 def wipe(conn: sqlite3.Connection) -> None:
-    for t in ("ingest_events", "transaction_tags", "transactions", "tags", "fund_categories", "funds",
-              "categories", "sip_plans", "goals", "recurring_rules", "instrument_meta"):
+    for t in ("ingest_events", "transaction_tags", "transactions", "tags", "fund_month_categories", "fund_months",
+              "funds", "categories", "sip_plans", "goals", "recurring_rules", "instrument_meta"):
         conn.execute(f"DELETE FROM {t}")
     conn.execute("UPDATE planning_settings SET monthly_income_minor = 0")
     conn.execute("DELETE FROM sqlite_sequence")
@@ -167,7 +171,7 @@ def empty(conn: sqlite3.Connection, table: str) -> bool:
 
 
 # ------------------------------------------------------------------------- config
-def seed_config(conn, now: datetime, salary_minor: int) -> dict:
+def seed_config(conn, now: datetime, start: date, salary_minor: int) -> dict:
     """Fill planning/funds/rules/instrument tables that are still empty. Returns rule ids by merchant."""
     rule_ids: dict = {}
 
@@ -187,25 +191,35 @@ def seed_config(conn, now: datetime, salary_minor: int) -> dict:
                 " VALUES (?,?,?,?,?,?)", (name, target * 100, add_months(now.date(), months), saved * 100, monthly * 100, ret))
 
     if empty(conn, "funds"):
-        for pos, (name, monthly, cats) in enumerate(FUNDS):
-            fid = conn.execute("INSERT INTO funds (name, monthly_minor, position) VALUES (?,?,?)",
-                               (name, monthly * 100, pos)).lastrowid
-            for i, c in enumerate(cats):
-                conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (c,))
-                cid = conn.execute("SELECT id FROM categories WHERE name = ?", (c,)).fetchone()[0]
-                conn.execute("INSERT INTO fund_categories (fund_id, category_id, position) VALUES (?,?,?)", (fid, cid, i))
+        for pos, (name, monthly, cats, rollover, changes) in enumerate(FUNDS):
+            fid = conn.execute("INSERT INTO funds DEFAULT VALUES").lastrowid
+            for y, m in month_iter(start, now.date()):
+                month = f"{y}-{m:02d}"
+                rupees = monthly
+                for first, new in sorted(changes.items()):
+                    if month >= first:
+                        rupees = new
+                conn.execute("INSERT INTO fund_months (fund_id, month, name, monthly_minor, rollover, position)"
+                             " VALUES (?,?,?,?,?,?)", (fid, month, name, rupees * 100, int(rollover), pos))
+                for i, c in enumerate(cats):
+                    conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (c,))
+                    cid = conn.execute("SELECT id FROM categories WHERE name = ?", (c,)).fetchone()[0]
+                    conn.execute("INSERT INTO fund_month_categories (month, category_id, fund_id, position)"
+                                 " VALUES (?,?,?,?)", (month, cid, fid, i))
 
     if empty(conn, "instrument_meta"):
         for sym, cat, kind in INSTRUMENTS:
             conn.execute("INSERT INTO instrument_meta (symbol, category, kind) VALUES (?,?,?)", (sym, cat, kind))
 
     if empty(conn, "recurring_rules"):
-        for merchant, cat, rupees, method, days, _tags, _first in RULES:
+        for merchant, cat, rupees, method, days, _tags, first in RULES:
             conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (cat,))
             cid = conn.execute("SELECT id FROM categories WHERE name = ?", (cat,)).fetchone()[0]
+            # a rule starts on the 1st of its first month, but never before the generated history does
+            rule_start = max(f"{first}-01", start.isoformat())
             rule_ids[merchant] = conn.execute(
-                "INSERT INTO recurring_rules (merchant, category_id, amount_minor, method, days_of_month)"
-                " VALUES (?,?,?,?,?)", (merchant, cid, rupees * 100, method, json.dumps(days))).lastrowid
+                "INSERT INTO recurring_rules (merchant, category_id, amount_minor, method, days_of_month, start_date)"
+                " VALUES (?,?,?,?,?,?)", (merchant, cid, rupees * 100, method, json.dumps(days), rule_start)).lastrowid
     return rule_ids
 
 
@@ -399,7 +413,7 @@ def main() -> int:
 
     conn.execute("BEGIN")
     try:
-        rule_ids = {} if a.no_config else seed_config(conn, now, 5_500_000)
+        rule_ids = {} if a.no_config else seed_config(conn, now, start, 5_500_000)
         txs = generate(rng, start, now, rule_ids, used, a.density)
 
         cats = {t["category"] for t in txs if t["category"]}

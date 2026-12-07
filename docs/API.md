@@ -1,6 +1,6 @@
 # Zaimu HTTP API Specification
 
-_Auto-generated from live server responses at `http://localhost:8080` on `2026-12-06T14:39:03Z`._
+_Auto-generated from live server responses at `http://localhost:8080` on `2026-12-07T11:45:13Z`._
 
 ## Conventions
 
@@ -48,7 +48,7 @@ curl -X GET 'http://localhost:8080/api/months'
 [
   {
     "month": "2026-12",
-    "transaction_count": 10
+    "transaction_count": 12
   },
   {
     "month": "2026-11",
@@ -87,9 +87,9 @@ curl -X GET 'http://localhost:8080/api/dashboard?month=2026-12'
   "month": "2026-12",
   "totals": {
     "income_minor": 5500000,
-    "expense_minor": 1399261,
-    "net_minor": 4100739,
-    "transaction_count": 10,
+    "expense_minor": 2562921,
+    "net_minor": 2937079,
+    "transaction_count": 12,
     "prev": {
       "income_minor": 5500000,
       "expense_minor": 4674706
@@ -99,12 +99,12 @@ curl -X GET 'http://localhost:8080/api/dashboard?month=2026-12'
     {
       "date": "2026-12-01",
       "income_minor": 0,
-      "expense_minor": 897824
+      "expense_minor": 849785
     },
     {
       "date": "2026-12-02",
       "income_minor": 5500000,
-      "expense_minor": 0
+      "expense_minor": 5399
     },
     {
       "date": "2026-12-03",
@@ -115,6 +115,11 @@ curl -X GET 'http://localhost:8080/api/dashboard?month=2026-12'
   ],
   "by_category": [
     {
+      "category": "Investments",
+      "amount_minor": 1000000,
+      "count": 1
+    },
+    {
       "category": "Housing",
       "amount_minor": 800000,
       "count": 1
@@ -124,14 +129,14 @@ curl -X GET 'http://localhost:8080/api/dashboard?month=2026-12'
       "amount_minor": 312391,
       "count": 1
     },
-    {
-      "category": "Groceries",
-      "amount_minor": 109984,
-      "count": 2
-    },
-    "... (3 more items omitted)"
+    "... (4 more items omitted)"
   ],
   "by_method": [
+    {
+      "method": "NETBANKING",
+      "amount_minor": 1000000,
+      "count": 1
+    },
     {
       "method": "NEFT",
       "amount_minor": 800000,
@@ -139,17 +144,17 @@ curl -X GET 'http://localhost:8080/api/dashboard?month=2026-12'
     },
     {
       "method": "CARD",
-      "amount_minor": 425628,
+      "amount_minor": 412751,
       "count": 4
     },
-    {
-      "method": "UPI",
-      "amount_minor": 159471,
-      "count": 3
-    },
-    "... (1 more items omitted)"
+    "... (2 more items omitted)"
   ],
   "by_merchant": [
+    {
+      "merchant": "Mutual fund SIP",
+      "amount_minor": 1000000,
+      "count": 1
+    },
     {
       "merchant": "Landlord",
       "amount_minor": 800000,
@@ -160,12 +165,7 @@ curl -X GET 'http://localhost:8080/api/dashboard?month=2026-12'
       "amount_minor": 312391,
       "count": 1
     },
-    {
-      "merchant": "Indian Oil",
-      "amount_minor": 80849,
-      "count": 2
-    },
-    "... (5 more items omitted)"
+    "... (6 more items omitted)"
   ]
 }
 ```
@@ -198,6 +198,34 @@ curl -X GET 'http://localhost:8080/api/transactions?limit=3&sort=date_desc'
 {
   "items": [
     {
+      "id": "1356",
+      "occurred_at": "2026-12-07T02:59:34.512Z",
+      "amount_minor": 35162,
+      "direction": "expense",
+      "merchant": "Indian Oil",
+      "category": "Transport",
+      "description": "POS card swipe",
+      "method": "CARD",
+      "source": "statement",
+      "tags": [],
+      "ref": "POS9104829900"
+    },
+    {
+      "id": "1355",
+      "occurred_at": "2026-12-06T18:30:57.439Z",
+      "amount_minor": 1000000,
+      "direction": "expense",
+      "merchant": "Mutual fund SIP",
+      "category": "Investments",
+      "description": "Scheduled payment",
+      "method": "NETBANKING",
+      "source": "scheduled",
+      "tags": [
+        "recurring"
+      ],
+      "ref": "rule:6:2026-12:7"
+    },
+    {
       "id": "1354",
       "occurred_at": "2026-12-04T18:30:36.430Z",
       "amount_minor": 64900,
@@ -211,36 +239,10 @@ curl -X GET 'http://localhost:8080/api/transactions?limit=3&sort=date_desc'
         "subscription"
       ],
       "ref": "rule:2:2026-12:5"
-    },
-    {
-      "id": "1353",
-      "occurred_at": "2026-12-04T15:39:14.669Z",
-      "amount_minor": 14162,
-      "direction": "expense",
-      "merchant": "FamX · Juice Corner",
-      "category": "Food",
-      "description": "FamX wallet purchase",
-      "method": "WALLET",
-      "source": "email",
-      "tags": [],
-      "ref": "FAM888545899"
-    },
-    {
-      "id": "1352",
-      "occurred_at": "2026-12-04T15:18:54.988Z",
-      "amount_minor": 77596,
-      "direction": "expense",
-      "merchant": "BigBasket",
-      "category": "Groceries",
-      "description": "Paid via Google Pay",
-      "method": "UPI",
-      "source": "upi_notification",
-      "tags": [],
-      "ref": "096568707808"
     }
   ],
   "next_cursor": "3",
-  "total": 1354
+  "total": 1356
 }
 ```
 
@@ -288,7 +290,7 @@ curl -X POST 'http://localhost:8080/api/transactions' \
 
 ```json
 {
-  "id": "1355",
+  "id": "1357",
   "occurred_at": "2026-12-01T09:15:00.000Z",
   "amount_minor": 45000,
   "direction": "expense",
@@ -337,7 +339,7 @@ Partially updates editable fields on an existing transaction.
 **Example Request**
 
 ```bash
-curl -X PATCH 'http://localhost:8080/api/transactions/1355' \
+curl -X PATCH 'http://localhost:8080/api/transactions/1357' \
   -H 'Content-Type: application/json' \
   -d '{"description":"Updated description from API doc generator","tags":["work","docgen"]}'
 ```
@@ -346,7 +348,7 @@ curl -X PATCH 'http://localhost:8080/api/transactions/1355' \
 
 ```json
 {
-  "id": "1355",
+  "id": "1357",
   "occurred_at": "2026-12-01T09:15:00.000Z",
   "amount_minor": 45000,
   "direction": "expense",
@@ -715,47 +717,67 @@ _No response body._
 
 ### 14. `GET /api/funds`
 
-Returns all budget funds in stable order with their linked category names.
+Returns the requested month's funds (with computed `spent_minor`, `carry_in_minor`, and `remaining_minor`) plus `unfunded` expense categories. Copies the latest earlier month's plan on first access.
+
+**Parameters**
+
+| Name | Location | Details |
+|---|---|---|
+| `month` | query (optional) | `YYYY-MM`, defaults to current IST month. Returns `400` if malformed or later than next IST month. |
 
 **Example Request**
 
 ```bash
-curl -X GET 'http://localhost:8080/api/funds'
+curl -X GET 'http://localhost:8080/api/funds?month=2026-12'
 ```
 
 **Live Response (`HTTP 200`)**
 
 ```json
 {
+  "month": "2026-12",
   "funds": [
     {
       "id": "1",
       "name": "Rent & bills",
       "monthly_minor": 1100000,
+      "rollover": false,
       "categories": [
         "Housing",
         "Bills"
-      ]
+      ],
+      "spent_minor": 800000,
+      "carry_in_minor": 0,
+      "remaining_minor": 300000
     },
     {
       "id": "2",
       "name": "Food & groceries",
       "monthly_minor": 2000000,
+      "rollover": true,
       "categories": [
         "Food",
         "Groceries"
-      ]
+      ],
+      "spent_minor": 362658,
+      "carry_in_minor": 15214356,
+      "remaining_minor": 16851698
     },
     {
       "id": "3",
       "name": "Transport",
       "monthly_minor": 400000,
+      "rollover": false,
       "categories": [
         "Transport"
-      ]
+      ],
+      "spent_minor": 67972,
+      "carry_in_minor": 0,
+      "remaining_minor": 332028
     },
     "... (4 more items omitted)"
-  ]
+  ],
+  "unfunded": []
 }
 ```
 
@@ -763,32 +785,41 @@ curl -X GET 'http://localhost:8080/api/funds'
 
 ### 15. `POST /api/funds`
 
-Creates a budget fund and links its categories (upserting category names case-insensitively).
+Creates a new fund in the specified month and links its categories. Returns `201` in list-item shape.
+
+**Parameters**
+
+| Name | Location | Details |
+|---|---|---|
+| `month` | query (optional) | `YYYY-MM`, defaults to current IST month. Returns `400` if malformed or later than next IST month. |
 
 **Validation & Rules**
 
-- `name`: non-empty, max 120 chars.
+- `name`: non-empty, max 120 chars (duplicates allowed within a month).
 - `monthly_minor`: integer >= 0.
+- `rollover`: optional boolean, defaults to `false`.
 - `categories`: array of strings (1..60 chars each); may be empty for a pure reserve.
+- Returns `409` if any category is already claimed by another fund in that month.
 
 **Request Body**
 
 ```json
 {
-  "name": "DocGen Transport",
+  "name": "DocGen Commute",
   "monthly_minor": 400000,
   "categories": [
-    "Transport"
-  ]
+    "DocGen Commute"
+  ],
+  "rollover": true
 }
 ```
 
 **Example Request**
 
 ```bash
-curl -X POST 'http://localhost:8080/api/funds' \
+curl -X POST 'http://localhost:8080/api/funds?month=2026-12' \
   -H 'Content-Type: application/json' \
-  -d '{"name":"DocGen Transport","monthly_minor":400000,"categories":["Transport"]}'
+  -d '{"name":"DocGen Commute","monthly_minor":400000,"categories":["DocGen Commute"],"rollover":true}'
 ```
 
 **Live Response (`HTTP 201`)**
@@ -796,11 +827,15 @@ curl -X POST 'http://localhost:8080/api/funds' \
 ```json
 {
   "id": "8",
-  "name": "DocGen Transport",
+  "name": "DocGen Commute",
   "monthly_minor": 400000,
+  "rollover": true,
   "categories": [
-    "Transport"
-  ]
+    "DocGen Commute"
+  ],
+  "spent_minor": 0,
+  "carry_in_minor": 0,
+  "remaining_minor": 400000
 }
 ```
 
@@ -808,23 +843,29 @@ curl -X POST 'http://localhost:8080/api/funds' \
 
 ### 16. `PUT /api/funds/:id`
 
-Replaces an existing fund and its category links. Returns `404` if unknown.
+Replaces a fund's name, amount, categories, and optionally `rollover` for that month only. Returns `404` if not in that month.
 
 **Parameters**
 
 | Name | Location | Details |
 |---|---|---|
 | `id` | path (required) | Numeric fund ID. |
+| `month` | query (optional) | `YYYY-MM`, defaults to current IST month. |
+
+**Validation & Rules**
+
+- Omitting `rollover` preserves the fund's existing rollover flag for that month.
+- Returns `409` if any category is already claimed by another fund in that month.
 
 **Request Body**
 
 ```json
 {
-  "name": "DocGen Transport & Fuel",
+  "name": "DocGen Commute & Fuel",
   "monthly_minor": 500000,
   "categories": [
-    "Transport",
-    "Fuel"
+    "DocGen Commute",
+    "DocGen Fuel"
   ]
 }
 ```
@@ -832,9 +873,9 @@ Replaces an existing fund and its category links. Returns `404` if unknown.
 **Example Request**
 
 ```bash
-curl -X PUT 'http://localhost:8080/api/funds/8' \
+curl -X PUT 'http://localhost:8080/api/funds/8?month=2026-12' \
   -H 'Content-Type: application/json' \
-  -d '{"name":"DocGen Transport & Fuel","monthly_minor":500000,"categories":["Transport","Fuel"]}'
+  -d '{"name":"DocGen Commute & Fuel","monthly_minor":500000,"categories":["DocGen Commute","DocGen Fuel"]}'
 ```
 
 **Live Response (`HTTP 200`)**
@@ -842,12 +883,16 @@ curl -X PUT 'http://localhost:8080/api/funds/8' \
 ```json
 {
   "id": "8",
-  "name": "DocGen Transport & Fuel",
+  "name": "DocGen Commute & Fuel",
   "monthly_minor": 500000,
+  "rollover": true,
   "categories": [
-    "Transport",
-    "Fuel"
-  ]
+    "DocGen Commute",
+    "DocGen Fuel"
+  ],
+  "spent_minor": 0,
+  "carry_in_minor": 0,
+  "remaining_minor": 500000
 }
 ```
 
@@ -855,18 +900,19 @@ curl -X PUT 'http://localhost:8080/api/funds/8' \
 
 ### 17. `DELETE /api/funds/:id`
 
-Deletes a fund (cascades `fund_categories`). Returns `204` on success or `404` if unknown.
+Removes a fund from the specified month only (other months keep it). Drops the `funds` identity row if no month references it. Returns `204` or `404`.
 
 **Parameters**
 
 | Name | Location | Details |
 |---|---|---|
 | `id` | path (required) | Numeric fund ID. |
+| `month` | query (optional) | `YYYY-MM`, defaults to current IST month. |
 
 **Example Request**
 
 ```bash
-curl -X DELETE 'http://localhost:8080/api/funds/8'
+curl -X DELETE 'http://localhost:8080/api/funds/8?month=2026-12'
 ```
 
 **Live Response (`HTTP 204`)**

@@ -94,9 +94,11 @@ add_executable(${TARGET_NAME}
     src/handler/zaimu/put_funds.swift
     src/handler/zaimu/delete_funds.swift
     src/handler/zaimu/zaimu.swift
+    src/handler/zaimu/recurring_schedular.swift
     src/util/json.swift
     src/util/mime.swift
     src/database/init.swift
+    src/database/migration.swift
     ${JasonSources}
 )
 

@@ -26,6 +26,7 @@ typedef struct {
     Result (*postFunds)(void *);
     Result (*putFunds)(void *);
     Result (*deleteFunds)(void *);
+    Result (*debitRecurringMandates)(void);
 } ZaimuHandlerNamespace;
 
 #endif // ZAIMU_HANDLER_H_

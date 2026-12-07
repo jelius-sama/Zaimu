@@ -125,8 +125,72 @@ private func configureDatabase(_ db: OpaquePointer) {
     Database.conn = nil
 }
 
+private func userVersion(_ db: OpaquePointer) -> Int {
+    var stmt: OpaquePointer? = nil
+    defer { sqlite3_finalize(stmt) }
+    guard sqlite3_prepare_v2(db, "PRAGMA user_version;", -1, &stmt, nil) == SQLITE_OK,
+        sqlite3_step(stmt) == SQLITE_ROW
+    else { return 0 }
+    return Int(sqlite3_column_int(stmt, 0))
+}
+
+@c private func applyMigrations() {
+    guard let db = Database.conn else {
+        fatalError("Database connection is nil while applying migrations")
+    }
+
+    // Migration N lives at migrations[N - 1] and sets `PRAGMA user_version = N` itself.
+    let applied = userVersion(db)
+
+    // An older build must not run against a newer database.
+    if applied > migrations.count {
+        fatalError(
+            "Database is at schema version \(applied) but this build only knows \(migrations.count); refusing to start"
+        )
+    }
+
+    for index in applied..<migrations.count {
+        let number = index + 1
+        var errMsgPtr: Optional<UnsafeMutablePointer<CChar>> = nil
+        let result = sqlite3_exec(db, migrations[index], nil, nil, &errMsgPtr)
+
+        if result != SQLITE_OK {
+            let errorMessage: Swift.String
+            if let validErrPtr = errMsgPtr {
+                errorMessage = Swift.String(cString: validErrPtr)
+                sqlite3_free(validErrPtr)
+            } else if let dbErrPtr = sqlite3_errmsg(db) {
+                errorMessage = Swift.String(cString: dbErrPtr)
+            } else {
+                errorMessage = "Unknown SQLite error"
+            }
+
+            // A failure mid-file leaves its BEGIN open; roll it back so nothing half-applied survives.
+            if sqlite3_get_autocommit(db) == 0 {
+                sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
+            }
+
+            fatalError(
+                "Migration \(number) failed at index \(index) (code \(result)): \(errorMessage)"
+            )
+        }
+
+        // Catches a migration that forgot to set its version (it would re-run on every start).
+        let now = userVersion(db)
+        if now != number {
+            fatalError(
+                "Migration \(number) finished but user_version is \(now); the file must end with PRAGMA user_version = \(number);"
+            )
+        }
+        logInfo("Applied migration \(number)")
+    }
+
+    logInfo("Database schema is at version \(migrations.count)")
+}
+
 var Database = DatabaseNamespace(
     open: initDatabase,
     close: closeDatabase,
-    conn: nil  // will be set when database is opened
+    applyMigrations: applyMigrations,
+    conn: nil,  // will be set when database is opened
 )

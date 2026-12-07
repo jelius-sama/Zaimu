@@ -18,6 +18,18 @@ func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, b
     result.destroy(&routingResult)
 }
 
+private func registerScheduledTasks() {
+    let twelveHoursMs: Swift.UInt64 = 12 * 60 * 60 * 1000
+    Server.periodicSchedular(twelveHoursMs) {
+        var migrationRes = Handler.zaimu.debitRecurringMandates()
+        if result.is_err(&migrationRes) {
+            logError("\(String.into(migrationRes.error))")
+            string.destroy(&migrationRes.error)
+        }
+        result.destroy(&migrationRes)
+    }
+}
+
 @c public func main() -> Int {
     Logger.shared.setLevel(.debug)
 
@@ -34,7 +46,10 @@ func handleRequest(req: Optional<OpaquePointer>, method: String, path: String, b
     logOk(
         "Zaimu version \(Zaimu.version.major).\(Zaimu.version.minor).\(Zaimu.version.patch) \(Zaimu.build == Release ? "release" : "debug") build"
     )
+
     Database.open()
+    Database.applyMigrations()
+    registerScheduledTasks()
 
     Handler.initialize()
     Server.start("0.0.0.0", 8080, handleRequest)

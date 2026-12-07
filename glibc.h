@@ -7,12 +7,12 @@
 #define EMBEDDED_GLIBC_H_
 
 #define _GNU_SOURCE
+// IWYU pragma: begin_exports
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +21,7 @@
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
+// IWYU pragma: end_exports
 
 static inline int zaimu_errno(void) { return errno; }
 
