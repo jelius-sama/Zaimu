@@ -3,105 +3,83 @@
  * Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
  */
 
-import { http, type Verb } from "./finance";
-import { currentMonth } from "./utils";
+import { currentMonth, http } from "./finance";
 
-/* ------------------------------------------------------------------ *
- * A fund is an envelope: a monthly allocation plus the ledger         *
- * categories whose expenses are drawn from it. Money is integer paise.*
- *                                                                    *
- * TODO(funds):                                                        *
- * - [X] Per-month allocations (today one recurring amount applies to  *
- *       every month, including past ones).                            *
- * - [X] Rollover of unused balance into next month.                   *
- * - [-] Move money between funds mid-month.                           *
- * - [ ] Explicit fund order endpoint (first fund to list a category   *
- *       wins when two funds claim it).                                *
- * - [ ] Server-side category -> fund matching so reports and the      *
- *       ledger can show the fund per transaction.                     *
- * - [ ] Auto-create an "Investments" fund from the SIP total on the   *
- *       Investments > Planning tab.                                   *
- * ------------------------------------------------------------------ */
+/* -------------------------------------------------------------------- *
+ * Funds are a per-month discipline aid, not balances: each month has   *
+ * its own plan (name, amount, categories, rollover flag). The server   *
+ * computes spent / carry-in / remaining from the ledger on every read. *
+ * Money is integer paise.                                              *
+ *                                                                      *
+ * Not built on purpose: transfers between funds (edit the two          *
+ * amounts for the month instead).                                      *
+ * Maybe later: a cap on how much surplus a fund may roll over.         *
+ * Maybe also consider rollover of deficits just to make it consistent. *
+ * -------------------------------------------------------------------- */
 
 export interface Fund {
+    /** Stable across months */
     id: string;
     name: string;
-    /** Monthly allocation */
+    /** This month's allocation */
     monthly_minor: number;
-    /** Ledger categories whose expenses draw from this fund */
+    /** When on, this month's surplus carries into the next; an overspend resets to zero */
+    rollover: boolean;
     categories: string[];
+    /** Expenses this month in the fund's categories */
+    spent_minor: number;
+    /** Surplus rolled in from last month (0 unless last month's flag was on) */
+    carry_in_minor: number;
+    /** monthly + carry_in - spent; negative = over budget */
+    remaining_minor: number;
 }
-export type FundInput = Omit<Fund, "id">;
+
+/** An expense category that no fund claims this month ("Uncategorized" for none) */
+export interface UnfundedCategory {
+    category: string;
+    amount_minor: number;
+    count: number;
+}
 
 export interface FundsData {
+    month: string;
     funds: Fund[];
+    unfunded: UnfundedCategory[];
+}
+
+export interface FundInput {
+    name: string;
+    monthly_minor: number;
+    categories: string[];
+    /** Omit on update to keep the current value */
+    rollover?: boolean;
 }
 
 /* ------------------------------- API ------------------------------- */
 
-const call = <T>(method: Verb, path: string, body?: unknown) => http<T>(method, path, {}, body);
+/** GET    /api/funds?month=YYYY-MM       -> FundsData (a month never opened is copied from the previous one) */
+export const fetchFunds = (month: string) => http<FundsData>("GET", "/api/funds", { month });
+/** POST   /api/funds?month=YYYY-MM       -> 201 Fund; 409 if a category is already in another fund that month */
+export const createFund = (month: string, input: FundInput) => http<Fund>("POST", "/api/funds", { month }, input);
+/** PUT    /api/funds/:id?month=YYYY-MM   -> Fund; changes that month only */
+export const updateFund = (month: string, id: string, input: FundInput) =>
+    http<Fund>("PUT", `/api/funds/${id}`, { month }, input);
+/** DELETE /api/funds/:id?month=YYYY-MM   -> 204; removes the fund from that month only */
+export const deleteFund = (month: string, id: string) => http<void>("DELETE", `/api/funds/${id}`, { month });
 
-/** GET    /api/funds       -> FundsData */
-export const fetchFunds = () => call<FundsData>("GET", "/api/funds");
-/** POST   /api/funds       -> Fund (with id) */
-export const createFund = (i: FundInput) => call<Fund>("POST", "/api/funds", i);
-/** PUT    /api/funds/:id   -> Fund */
-export const updateFund = (id: string, i: FundInput) => call<Fund>("PUT", `/api/funds/${id}`, i);
-/** DELETE /api/funds/:id   -> 204 */
-export const deleteFund = (id: string) => call<void>("DELETE", `/api/funds/${id}`);
+/* ------------------------------ Helpers ------------------------------ */
 
-/* ------------------------------ Maths ------------------------------ */
+/** What the fund has to spend this month: its allocation plus anything rolled in */
+export const fundBudget = (f: Fund) => f.monthly_minor + f.carry_in_minor;
 
-export interface FundRow {
-    fund: Fund;
-    spent_minor: number;
-    /** Negative when over budget */
-    remaining_minor: number;
-    /** null when the fund has no allocation */
-    used_pct: number | null;
-}
+/** Share of the budget used; null when the fund has nothing to spend */
+export const fundUsedPct = (f: Fund) => (fundBudget(f) > 0 ? (f.spent_minor / fundBudget(f)) * 100 : null);
 
-export interface FundsView {
-    rows: FundRow[];
-    /** Expense categories no fund claims */
-    unfunded: { category: string; amount_minor: number; }[];
-    unfunded_minor: number;
-}
-
-/**
- * Match a month's expense categories to funds. A category counts toward the
- * first fund (in list order) that lists it; the rest is reported as unfunded.
- */
-export function fundRows(funds: Fund[], byCategory: { category: string; amount_minor: number; }[]): FundsView {
-    const owner = new Map<string, string>(); // lower-cased category -> fund id
-    for (const f of funds) {
-        for (const c of f.categories) {
-            const k = c.toLowerCase();
-            if (!owner.has(k)) owner.set(k, f.id);
-        }
-    }
-
-    const spent = new Map<string, number>();
-    const unfunded: { category: string; amount_minor: number; }[] = [];
-    for (const c of byCategory) {
-        const id = owner.get(c.category.toLowerCase());
-        if (id) spent.set(id, (spent.get(id) ?? 0) + c.amount_minor);
-        else unfunded.push({ category: c.category, amount_minor: c.amount_minor });
-    }
-
-    return {
-        rows: funds.map((fund) => {
-            const s = spent.get(fund.id) ?? 0;
-            return {
-                fund,
-                spent_minor: s,
-                remaining_minor: fund.monthly_minor - s,
-                used_pct: fund.monthly_minor > 0 ? (s / fund.monthly_minor) * 100 : null,
-            };
-        }),
-        unfunded,
-        unfunded_minor: unfunded.reduce((sum, c) => sum + c.amount_minor, 0),
-    };
+/** The month after the current one; the server lets you prepare it in advance */
+export function nextMonth(): string {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /** Days left in the month including today; null unless `month` is the current month. */

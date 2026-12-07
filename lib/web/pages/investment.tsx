@@ -37,6 +37,7 @@ import {
     type SipPlanInput,
 } from "../planning";
 import {
+    DivField,
     Field,
     FormFooter,
     Metric,
@@ -45,6 +46,24 @@ import {
 } from "../components/finance-ui";
 import { RefreshCwIcon } from "@lucide/solid";
 import { PlusIcon } from "@lucide/solid";
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue
+} from "../components/select";
+
+type InstrumentOption = {
+    label: string;
+    value: Instrument;
+};
+
+type HorizonOption = {
+    label: string;
+    value: number;
+};
 
 // One URL per tab. Router entry: { path: "/investments/:tab?", component: lazy(() => import("./pages/investments")) }
 const ROOT = "/investments";
@@ -54,9 +73,6 @@ const TABS = [
     { value: "goals", label: "Goals", href: `${ROOT}/goals` },
     { value: "projection", label: "Projection", href: `${ROOT}/projection` },
 ] as const;
-
-const SELECT_CLS =
-    "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** "#rrggbb" + alpha -> "#rrggbbaa"; any other colour format is returned untouched */
 const withAlpha = (color: string, hexAlpha: string) => (/^#[0-9a-f]{6}$/i.test(color) ? color + hexAlpha : color);
@@ -110,6 +126,10 @@ function PlanForm(props: { initial?: SipPlan; onSave: (i: SipPlanInput) => Promi
         }
     }
 
+    const selectedInstrumentOption = createMemo(
+        () => INSTRUMENTS.find((option) => option.value === f().instrument) ?? null
+    );
+
     return (
         <Card>
             <CardHeader>
@@ -120,17 +140,32 @@ function PlanForm(props: { initial?: SipPlan; onSave: (i: SipPlanInput) => Promi
                     <Field label="Name" class="sm:col-span-2">
                         <Input value={f().name} onInput={(e) => set("name", e.currentTarget.value)} placeholder="e.g. Nifty 50 index fund" />
                     </Field>
-                    <Field label="Instrument">
-                        <select class={SELECT_CLS} onChange={(e) => set("instrument", e.currentTarget.value as Instrument)}>
-                            <For each={INSTRUMENTS}>
-                                {(i) => (
-                                    <option value={i.value} selected={i.value === f().instrument}>
-                                        {i.label}
-                                    </option>
-                                )}
-                            </For>
-                        </select>
-                    </Field>
+                    <DivField label="Instrument">
+                        <Select<InstrumentOption, false>
+                            multiple={false}
+                            value={selectedInstrumentOption()}
+                            onValueChange={(option: InstrumentOption | null) => {
+                                if (option) set("instrument", option.value);
+                            }}
+                            itemToLabel={(option) => option.label}
+                            itemToValue={(option) => option.value}
+                        >
+                            <SelectTrigger aria-label="Instrument">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <For each={INSTRUMENTS}>
+                                        {(option) => (
+                                            <SelectItem value={option} label={option.label}>
+                                                {option.label}
+                                            </SelectItem>
+                                        )}
+                                    </For>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </DivField>
                     <Field label="Monthly amount (₹)">
                         <Input type="number" min="0" step="any" value={f().monthly} onInput={(e) => set("monthly", e.currentTarget.value)} />
                     </Field>
@@ -777,6 +812,15 @@ function ProjectionTab(props: { db: PlanningData; }) {
         };
     };
 
+    const horizonOptions: HorizonOption[] = [5, 10, 15, 20, 25, 30].map((y) => ({
+        value: y,
+        label: `${y} years`,
+    }));
+
+    const selectedHorizonOption = createMemo(
+        () => horizonOptions.find((option) => option.value === years()) ?? null
+    );
+
     return (
         <Show
             when={props.db.plans.length > 0}
@@ -789,17 +833,32 @@ function ProjectionTab(props: { db: PlanningData; }) {
                         <CardDescription>Projections are estimates from your assumed returns, not guarantees</CardDescription>
                     </CardHeader>
                     <CardContent class="grid gap-4 sm:grid-cols-3">
-                        <Field label="Horizon">
-                            <select class={SELECT_CLS} onChange={(e) => setYears(Number(e.currentTarget.value))}>
-                                <For each={[5, 10, 15, 20, 25, 30]}>
-                                    {(y) => (
-                                        <option value={y} selected={y === years()}>
-                                            {y} years
-                                        </option>
-                                    )}
-                                </For>
-                            </select>
-                        </Field>
+                        <DivField label="Horizon">
+                            <Select<HorizonOption, false>
+                                multiple={false}
+                                value={selectedHorizonOption()}
+                                onValueChange={(option: HorizonOption | null) => {
+                                    if (option) setYears(option.value);
+                                }}
+                                itemToLabel={(option) => option.label}
+                                itemToValue={(option) => option.value.toString()}
+                            >
+                                <SelectTrigger aria-label="Horizon">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <For each={horizonOptions}>
+                                            {(option) => (
+                                                <SelectItem value={option} label={option.label}>
+                                                    {option.label}
+                                                </SelectItem>
+                                            )}
+                                        </For>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </DivField>
                         <Field label={`Returns vs your assumptions: ${delta() > 0 ? "+" : ""}${pct(delta())}`}>
                             <input
                                 type="range"

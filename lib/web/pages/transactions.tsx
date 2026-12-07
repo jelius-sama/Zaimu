@@ -8,7 +8,7 @@ import { PencilIcon, PlusIcon, SearchIcon } from "@lucide/solid";
 import { toast } from "solid-sonner";
 import { Button } from "../components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/card";
-import { Field, FormFooter, SELECT_CLS, } from "../components/finance-ui";
+import { Field, FormFooter } from "../components/finance-ui";
 import { Input } from "../components/input";
 import { Skeleton } from "../components/skeleton";
 import {
@@ -24,6 +24,14 @@ import {
 } from "../finance";
 import { createTransaction, fetchTransactionFeed, patchTransaction, SORTS } from "../transactions";
 import { dayKey, errMsg, num, toMinor } from "../utils";
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue
+} from "../components/select";
 
 const METHODS: Method[] = ["UPI", "CARD", "NETBANKING", "NEFT", "IMPS", "ATM", "WALLET", "CASH", "OTHER"];
 
@@ -122,6 +130,36 @@ function TxForm(props: {
         );
     }
 
+    type DirectionOption = {
+        label: string;
+        value: Direction;
+    };
+
+    const directionOptions: DirectionOption[] = [
+        { value: "expense", label: "Expense" },
+        { value: "income", label: "Income" },
+    ];
+
+    const selectedDirectionOption = createMemo(
+        () => directionOptions.find((option) => option.value === direction()) ?? null
+    );
+
+    type MethodOption = {
+        label: string;
+        value: Method;
+    };
+
+    const methodOptions = createMemo<MethodOption[]>(() =>
+        METHODS.map((m) => ({
+            value: m,
+            label: m,
+        }))
+    );
+
+    const selectedMethodOption = createMemo(
+        () => methodOptions().find((option) => option.value === method()) ?? null
+    );
+
     return (
         <Card>
             <CardHeader>
@@ -142,10 +180,30 @@ function TxForm(props: {
 
                     <Show when={!t}>
                         <Field label="Type">
-                            <select class={SELECT_CLS} onChange={(e) => setDirection(e.currentTarget.value as Direction)}>
-                                <option value="expense" selected={direction() === "expense"}>Expense</option>
-                                <option value="income" selected={direction() === "income"}>Income</option>
-                            </select>
+                            <Select<DirectionOption, false>
+                                multiple={false}
+                                value={selectedDirectionOption()}
+                                onValueChange={(option: DirectionOption | null) => {
+                                    if (option) setDirection(option.value);
+                                }}
+                                itemToLabel={(option) => option.label}
+                                itemToValue={(option) => option.value}
+                            >
+                                <SelectTrigger aria-label="Type">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <For each={directionOptions}>
+                                            {(option) => (
+                                                <SelectItem value={option} label={option.label}>
+                                                    {option.label}
+                                                </SelectItem>
+                                            )}
+                                        </For>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
                         </Field>
                         <Field label="Amount (₹)">
                             <Input type="number" min="0" step="any" value={amount()} onInput={(e) => setAmount(e.currentTarget.value)} />
@@ -154,15 +212,30 @@ function TxForm(props: {
                             <Input type="datetime-local" value={when()} onInput={(e) => setWhen(e.currentTarget.value)} />
                         </Field>
                         <Field label="Method">
-                            <select class={SELECT_CLS} onChange={(e) => setMethod(e.currentTarget.value as Method)}>
-                                <For each={METHODS}>
-                                    {(m) => (
-                                        <option value={m} selected={m === method()}>
-                                            {m}
-                                        </option>
-                                    )}
-                                </For>
-                            </select>
+                            <Select<MethodOption, false>
+                                multiple={false}
+                                value={selectedMethodOption()}
+                                onValueChange={(option: MethodOption | null) => {
+                                    if (option) setMethod(option.value);
+                                }}
+                                itemToLabel={(option) => option.label}
+                                itemToValue={(option) => option.value}
+                            >
+                                <SelectTrigger aria-label="Method">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <For each={methodOptions()}>
+                                            {(option) => (
+                                                <SelectItem value={option} label={option.label}>
+                                                    {option.label}
+                                                </SelectItem>
+                                            )}
+                                        </For>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
                         </Field>
                     </Show>
 
@@ -369,6 +442,15 @@ export default function TransactionsPage() {
         return base + match + note;
     };
 
+    type SortOption = {
+        label: string;
+        value: TxSort;
+    };
+
+    const selectedSortOption = createMemo(
+        () => SORTS.find((option) => option.value === sort()) ?? null
+    );
+
     return (
         <div class="w-full space-y-6 pb-8 p-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -416,19 +498,30 @@ export default function TransactionsPage() {
                         onInput={(e) => onSearch(e.currentTarget.value)}
                     />
                 </div>
-                <select
-                    aria-label="Sort transactions"
-                    class={`${SELECT_CLS} sm:w-56`}
-                    onChange={(e) => setSort(e.currentTarget.value as TxSort)}
+                <Select<SortOption, false>
+                    multiple={false}
+                    value={selectedSortOption()}
+                    onValueChange={(option: SortOption | null) => {
+                        if (option) setSort(option.value);
+                    }}
+                    itemToLabel={(option) => option.label}
+                    itemToValue={(option) => option.value}
                 >
-                    <For each={SORTS}>
-                        {(s) => (
-                            <option value={s.value} selected={s.value === sort()}>
-                                {s.label}
-                            </option>
-                        )}
-                    </For>
-                </select>
+                    <SelectTrigger aria-label="Sort transactions" class="sm:w-56">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectGroup>
+                            <For each={SORTS}>
+                                {(option) => (
+                                    <SelectItem value={option} label={option.label}>
+                                        {option.label}
+                                    </SelectItem>
+                                )}
+                            </For>
+                        </SelectGroup>
+                    </SelectContent>
+                </Select>
             </div>
             <p class="-mt-3 text-sm text-muted-foreground">{summary()}</p>
 

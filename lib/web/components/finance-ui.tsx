@@ -15,9 +15,6 @@ import { cssVar } from "./chart";
 import { Skeleton } from "./skeleton";
 import { errMsg } from "../utils";
 
-export const SELECT_CLS =
-    "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 /** Theme-aware series colours (--chart-1..5 from styles/input.css) plus three extras */
 export const palette = () => [
     cssVar("--chart-1", "#89b4fa"),
@@ -57,6 +54,18 @@ export function Field(props: { label: string; hint?: string; class?: string; chi
                 <span class="block text-xs text-muted-foreground">{props.hint}</span>
             </Show>
         </label>
+    );
+}
+
+export function DivField(props: { label: string; hint?: string; class?: string; children?: any; }) {
+    return (
+        <div class={`block space-y-1.5 text-sm ${props.class ?? ""}`}>
+            <span class="block font-medium">{props.label}</span>
+            {props.children}
+            <Show when={props.hint}>
+                <span class="block text-xs text-muted-foreground">{props.hint}</span>
+            </Show>
+        </div>
     );
 }
 

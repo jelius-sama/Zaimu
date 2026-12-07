@@ -58,7 +58,7 @@ const ITEMS = [
 export const Router = createRouter({
     routes: [
         { path: "/", component: lazy(() => import("./pages/dashboard")) },
-        { path: "/settings", component: lazy(() => import("./pages/error")) },
+        { path: "/settings", component: lazy(() => import("./pages/not-found")) },
         { path: "/investments/:tab?", component: lazy(() => import("./pages/investment")) },
         { path: "/funds/:tab?", component: lazy(() => import("./pages/funds")) },
         { path: "/transactions", component: lazy(() => import("./pages/transactions")) },
