@@ -1,13 +1,15 @@
 # Zaimu database schema
 
-SQLite, three migrations and one file of ready-made queries. All of it was applied to a scratch database (SQLite 3.45.1) and every query in `queries.sql` was run against sample data.
+SQLite, four migrations and one file of ready-made queries. All of it was applied to a scratch database (SQLite 3.45.1) and every query in `queries.sql` was run against sample data.
 
 | File | Contents |
 |---|---|
 | `001_transactions.sql` | `transactions`, `categories`, `tags`, `transaction_tags`, `ingest_events`, `recurring_rules` |
 | `002_planning_funds.sql` | `planning_settings`, `sip_plans`, `goals`, `funds`, `fund_categories` |
 | `003_zerodha.sql` | `instrument_meta`, `zerodha_session` |
-| `queries.sql` | One named query per endpoint plus the ingestion and scheduler helpers |
+| `004_funds_monthly_rules.sql` | Funds planned per month (`fund_months`, `fund_month_categories`), rollover, recurring-rule `start_date` / `end_date`. Details in `UPDATE-004.md` |
+| `queries.sql` | One named query per endpoint plus the ingestion, scheduler and funds helpers |
+| `seed_data.py` | Random test data from Jan 2025 to today (`python3 schema/seed_data.py --help`) |
 
 ## Why SQLite
 
@@ -54,6 +56,7 @@ PRAGMA busy_timeout = 5000; -- wait up to 5s on a locked database instead of fai
 - **Search uses `LIKE`,** not full-text search, because the API promises substring matching ("amaz" finds "AMAZON WEB SERVICES") and FTS5 matches whole words. A scan is instant at this size. If it ever gets slow, FTS5 with the `trigram` tokenizer is the upgrade.
 - **Single owner,** so no `user_id` columns. The auth cookie you add later protects the whole app. If Zaimu ever becomes multi-user, add an owner column to every table at once.
 - **Holdings aren't stored.** They're fetched live from Kite and reshaped. Only the extras Kite lacks (category, ETF vs. equity) live in `instrument_meta`, and the daily token lives in `zerodha_session`.
+- **Funds are a per-month discipline aid, not balances.** Each month has its own plan, so editing July never rewrites June. A fund's spent and remaining amounts are computed from transactions on every read, never stored, so editing a past transaction can't leave a stale balance. With a fund's rollover flag on, a month's surplus carries into the next; an overspend resets to zero.
 - **Immutable fields are enforced in server code,** not the database. PATCH may only change `merchant`, `category`, `description` and `tags`; a database trigger would also block legitimate ingestion refinements such as a statement filling in a missing `ref`.
 
 ## Tables to endpoints
@@ -67,7 +70,7 @@ PRAGMA busy_timeout = 5000; -- wait up to 5s on a locked database instead of fai
 | `PATCH /api/transactions/:id` | same | `transaction_patch`, `transaction_tags_clear` + tag upserts, then `transaction_get` |
 | `GET /api/investments/holdings` | `instrument_meta` (+ live Kite) | `instrument_meta_lookup` |
 | `GET /api/planning` and its writes | `planning_settings`, `sip_plans`, `goals` | plain `SELECT` / `INSERT` / `UPDATE` / `DELETE` |
-| `GET /api/funds` and its writes | `funds`, `fund_categories`, `categories` | `funds_list`, `fund_categories_clear`, `category_upsert`, `fund_category_link` |
+| `GET /api/funds` and its writes (per month) | `funds`, `fund_months`, `fund_month_categories`, `categories` | `fund_month_copy_funds` + `fund_month_copy_categories`, `funds_month_list`, `funds_month_unfunded`, `fund_identity_insert`, `fund_month_insert`, `fund_month_update`, `fund_month_categories_clear`, `fund_month_category_link`, `fund_month_delete`, `fund_orphan_cleanup` |
 | Ingestion webhook, email, statements | `transactions`, `ingest_events` | `dedup_candidates`, `ingest_event_insert` |
 | Scheduler (stream 3) | `recurring_rules`, `transactions` | `scheduler_generate` |
 
@@ -76,12 +79,21 @@ PRAGMA busy_timeout = 5000; -- wait up to 5s on a locked database instead of fai
 - **Wrap each multi-statement write in one transaction.** Creating a transaction touches `categories`, `transactions`, `tags` and `transaction_tags`; do it all between `BEGIN` and `COMMIT`.
 - **Expose ids as strings.** The columns are integers; the API and frontend use strings.
 - **Escape the search term for `LIKE`.** Put a backslash before `\`, `%` and `_` in what the user typed, then wrap it in `%...%` for `:q_like`. The queries already use `ESCAPE '\'`.
+- **Run the scheduler** (see Scheduling below).
 - **Whitelist the `ORDER BY`.** `queries.sql` lists the four allowed clauses; never paste user input into it.
 - **Limit tags to 20 per transaction.** The database caps each tag at 40 characters and bans commas, but the count limit is application-side.
 - **Fill in the defaults the migrations don't:** insert at least one `recurring_rules` row for each AutoPay mandate, and rows in `instrument_meta` for each of your funds, ETFs and stocks.
 
+## Scheduling
+
+SQLite has no job scheduler of its own (no `CREATE EVENT`, no `pg_cron`); triggers only fire when something writes. Recurring payments therefore need a timer in the server process: call the `scheduler_generate` query once at startup and then about once an hour. No handler or "mark as paid" button is involved.
+
+- It is idempotent: each booking has the unique ref `rule:<id>:<month>:<day>`, so repeated runs skip what already exists.
+- It catches up by itself: it books every due occurrence from each rule's `start_date` to today, so a week of downtime fixes itself on the next run.
+- To change a rule's debit day or start date once it has bookings, set `end_date` on the old rule and create a new one starting today. A trigger refuses the edit, because it would re-book every past month.
+
 ## Known limits
 
+- Rollover surplus accumulates without limit while the flag stays on. A per-fund cap would be one more column on `fund_months` if you want it.
 - The feed cursor is an offset, which is fine for one user. If rows are inserted between page loads you may see a row twice or skip one. A keyset cursor (`(local_month, occurred_at, id) < (:m, :at, :id)`) fixes that if it ever matters.
-- Funds hold one recurring monthly amount (no per-month history, no rollover), matching the current UI.
 - `recurring_rules` clamp days past a month's end, so a rule on `[1, 31]` books two rows in February (the 1st and the 28th).
