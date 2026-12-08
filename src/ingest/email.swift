@@ -11,7 +11,8 @@ import Shim
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 private enum IngestEventStatus: Swift.String {
-    case success = "success"
+    case inserted = "inserted"
+    case merged = "merged"
     case duplicate = "duplicate"
     case failed = "failed"
 }
@@ -469,7 +470,7 @@ extension Ingest {
 
         if stepResult == SQLITE_ROW {
             insertedTxId = sqlite3_column_int64(validStmt, 0)
-            eventStatus = .success
+            eventStatus = .inserted
         } else if stepResult == SQLITE_DONE {
             insertedTxId = nil
             eventStatus = .duplicate
