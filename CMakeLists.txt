@@ -61,7 +61,11 @@ add_dependencies(web_bundler web_bundler_build)
 file(GLOB_RECURSE JasonSources CONFIGURE_DEPENDS "lib/Jason/*.swift")
 add_executable(${TARGET_NAME}
     src/main.swift
+    src/ingest/ingest.swift
+    src/ingest/email.swift
     src/server.c
+    src/socket/uds.c
+    src/socket/multiplexer.swift
     src/router.swift
     src/routes.swift
     src/parser/path_param.c
@@ -96,6 +100,9 @@ add_executable(${TARGET_NAME}
     src/handler/zaimu/zaimu.swift
     src/handler/zaimu/recurring_schedular.swift
     src/util/json.swift
+    src/util/helpers.swift
+    src/util/checksum.c
+    src/util/util.swift
     src/util/mime.swift
     src/database/init.swift
     src/database/migration.swift

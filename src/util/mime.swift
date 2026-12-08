@@ -107,7 +107,7 @@ private var mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
     return internMimeMap(tempMap)
 }()
 
-@c private func detect_mime_type(path: Optional<UnsafePointer<CChar>>)
+@c internal func detect_mime_type(path: Optional<UnsafePointer<CChar>>)
     -> Optional<UnsafePointer<CChar>>
 {
     guard let path else {
@@ -136,7 +136,7 @@ private var mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
     return defaultMimeType
 }
 
-@c private func cleanup_mime_types() {
+@c internal func cleanup_mime_types() {
     if mimeTypesMap.isEmpty {
         return
     }
@@ -154,11 +154,3 @@ private var mimeTypesMap: Dictionary<Swift.String, UnsafePointer<CChar>> = {
         free(rawPtr)
     }
 }
-
-// FIXME: This does not belong to this file
-let Util = UtilNamespace(
-    mime: Mime(
-        detect: detect_mime_type,
-        cleanup: cleanup_mime_types,
-    )
-)

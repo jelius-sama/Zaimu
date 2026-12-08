@@ -7,6 +7,7 @@
 #define SHIM_H_
 
 #include "cutil.h"
+#include "socket/uds.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -33,6 +34,7 @@ typedef void (*ScheduledTaskFn)(void);
 typedef struct {
     void (*start)(const char *, const uint16_t, HttpRouteHandler);
     void (*periodicSchedular)(uint64_t, ScheduledTaskFn);
+    void (*udsStart)(const char *, UdsIngestHandler);
     void (*json)(HttpRequest *, uint16_t, const void *, size_t);
     void (*text)(HttpRequest *, uint16_t, const char *);
     void (*bytes)(HttpRequest *, uint16_t, const void *, size_t, const char *);

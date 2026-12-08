@@ -3,6 +3,9 @@
  * Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
  */
 
+#include "socket/uds.h"
+#define FIO_EXTERN
+#define FIO_EXTERN_COMPLETE
 #define FIO_HTTP
 #include "fio-stl.h"
 #include "shim.h"
@@ -43,12 +46,28 @@ static inline void server_start(const char *host, const uint16_t port,
                                 HttpRouteHandler handler) {
     app_handler = handler;
 
-    String binding = string.sprint("http://%s:%u%c", host, port, '\0');
-    binding.len--;
+    char port_buf[6];
+    char *p = port_buf + sizeof(port_buf);
+    uint16_t tmp_port = port;
+    do {
+        *--p = '0' + (tmp_port % 10);
+        tmp_port /= 10;
+    } while (tmp_port > 0);
+    const size_t port_len = (port_buf + sizeof(port_buf)) - p;
 
-    fio_http_listen(binding.data, .on_http = on_http_request);
+    // 7 for "http://", 1 for ":", 1 for '\0'
+    const size_t host_len = strlen(host);
+    const size_t total_len = 7 + host_len + 1 + port_len + 1;
+    char binding[total_len];
+
+    memcpy(binding, "http://", 7);
+    memcpy(binding + 7, host, host_len);
+    binding[7 + host_len] = ':';
+    memcpy(binding + 7 + host_len + 1, p, port_len);
+    binding[total_len - 1] = '\0';
+
+    fio_http_listen(binding, .on_http = on_http_request);
     fio_io_start(0);
-    string.destroy(&binding);
 }
 
 static void run_on_worker_thread(void *udata1, void *udata2) {
@@ -84,6 +103,19 @@ void server_schedule_periodic(uint64_t interval_ms, ScheduledTaskFn task) {
     fio_io_async_every(&bg_worker_queue, .fn = run_periodic_on_worker_thread,
                        .udata1 = (void *)task, .every = interval_ms,
                        .repetitions = -1);
+}
+
+void server_enqueue_async(void (*fn)(void *, void *), void *udata1,
+                          void *udata2) {
+    if (!fn)
+        return;
+
+    if (!bg_worker_attached) {
+        fio_io_async_attach(&bg_worker_queue, 1);
+        bg_worker_attached = true;
+    }
+
+    fio_io_async(&bg_worker_queue, fn, udata1, udata2);
 }
 
 static inline void server_send_data(HttpRequest *req, uint16_t status,
@@ -224,6 +256,7 @@ static inline String server_get_query_param(HttpRequest *req, const char *key) {
 const ServerNamespace Server = {
     .start = server_start,
     .periodicSchedular = server_schedule_periodic,
+    .udsStart = uds_listen,
     .json = server_send_json,
     .text = server_send_text,
     .bytes = server_send_bytes,

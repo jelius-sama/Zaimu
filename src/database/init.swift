@@ -7,30 +7,6 @@ import EmbeddedGlibc
 import SQLite
 import Cutil
 
-private func ensureDirectoryExists(_ dirPath: Swift.String) {
-    var st = stat()
-    if stat(dirPath, &st) == 0 {
-        return
-    }
-
-    let created = mkdir(dirPath, 0o755) == 0
-    let err = zaimu_errno()
-
-    guard created || err == EEXIST else {
-        let errStr = Swift.String(cString: strerror(err))
-        fatalError("Failed to create database directory at \(dirPath): \(errStr)")
-    }
-}
-
-private func resolveWorkingDirectory() -> Swift.String {
-    var buf: Array<CChar> = Array.init(repeating: 0, count: 4096)
-    guard getcwd(&buf, buf.count) != nil else {
-        let errStr = Swift.String(cString: strerror(zaimu_errno()))
-        fatalError("Failed to get current working directory: \(errStr)")
-    }
-    return Swift.String(cString: buf)
-}
-
 private func configureDatabase(_ db: OpaquePointer) {
     sqlite3_busy_timeout(db, 5000)
 
