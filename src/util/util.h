@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
 typedef struct {
     const char *(*detect)(const char *);
     void (*cleanup)(void);
