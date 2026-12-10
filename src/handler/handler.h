@@ -22,6 +22,7 @@ typedef struct {
     AuthHandlerNamespace auth;
     StaticAssetsHandlerNamespace assets;
     ZaimuHandlerNamespace zaimu;
+    Result (*healthCheck)(void *);
 } HandlerNamespace;
 
 extern const HandlerNamespace Handler;

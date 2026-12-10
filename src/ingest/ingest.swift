@@ -5,9 +5,9 @@
 
 import Shim
 
-protocol IngestProtocol {
+protocol IngestNamespace {
     static func ingestFamApp(_ emlBuffer: UnsafeBufferPointer<Swift.UInt8>) -> UdsStatus
     static func ingestSBINetBanking(_ emlBuffer: UnsafeBufferPointer<Swift.UInt8>) -> UdsStatus
 }
 
-enum Ingest: IngestProtocol {}
+enum Ingest: IngestNamespace {}

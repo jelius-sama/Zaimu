@@ -7,6 +7,8 @@ project(Zaimu VERSION 2.0.0 LANGUAGES Swift C)
 set(TARGET_NAME "Zaimu")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
@@ -85,6 +87,7 @@ add_executable(${TARGET_NAME}
     src/handler/auth/otp.swift
     src/handler/web/web.swift
     src/handler/zaimu/get_months.swift
+    src/handler/health.swift
     src/handler/zaimu/get_dashboard.swift
     src/handler/zaimu/get_transaction.swift
     src/handler/zaimu/patch_transaction.swift

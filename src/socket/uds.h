@@ -12,22 +12,41 @@
 #define UDS_PROTOCOL_VERSION 1
 #define UDS_MAX_PAYLOAD_SIZE (16U * 1024U * 1024U) // 16 MiB
 
-typedef enum : uint16_t {
-    UDS_DOMAIN_INGEST = 1,
+#if (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L) ||              \
+    defined(__clang__)
+#define UDS_FIXED_ENUM_BEGIN(name, type) typedef enum : type {
+#define UDS_FIXED_ENUM_END(name)                                               \
+    }                                                                          \
+    name;
+#else
+#define UDS_FIXED_ENUM_BEGIN(name, type)                                       \
+    typedef type name;                                                         \
+    enum {
+#define UDS_FIXED_ENUM_END(name)                                               \
+    }                                                                          \
+    ;
+#endif
+
+UDS_FIXED_ENUM_BEGIN(UdsDomain, uint16_t)
+UDS_DOMAIN_INGEST = 1,
     UDS_DOMAIN_CONTROL = 2, // currently does nothing, new plans for future
-} UdsDomain;
+    UDS_FIXED_ENUM_END(UdsDomain)
 
-typedef enum : uint16_t {
-    UDS_IDENT_UNKNOWN = 0,
-    UDS_IDENT_FAMAPP_EML = 1,
-    UDS_IDENT_SBI_NETBANKING_EML = 2,
-} UdsIdentifier;
+        UDS_FIXED_ENUM_BEGIN(UdsIdentifier, uint16_t) UDS_IDENT_UNKNOWN = 0,
+    UDS_IDENT_FAMAPP_EML = 1, UDS_IDENT_SBI_NETBANKING_EML = 2,
+    UDS_FIXED_ENUM_END(UdsIdentifier)
 
-typedef enum : uint8_t {
-    UDS_STATUS_OK = 0,      // perfect!
+        UDS_FIXED_ENUM_BEGIN(UdsStatus, uint8_t) UDS_STATUS_OK = 0, // perfect!
     UDS_STATUS_IGNORED = 1, // soft error, don't retry
     UDS_STATUS_ERR = 2,     // hard error, certainly retry
-} UdsStatus;
+    UDS_FIXED_ENUM_END(UdsStatus)
+
+#undef UDS_FIXED_ENUM_BEGIN
+#undef UDS_FIXED_ENUM_END
+
+        _Static_assert(sizeof(UdsDomain) == 2, "UdsDomain must be 2 bytes");
+_Static_assert(sizeof(UdsIdentifier) == 2, "UdsIdentifier must be 2 bytes");
+_Static_assert(sizeof(UdsStatus) == 1, "UdsStatus must be 1 byte");
 
 typedef struct {
     uint8_t magic[4];     // {'Z', 'M', 'U', 0x01}

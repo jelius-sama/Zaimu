@@ -49,6 +49,9 @@ internal var HandleRegistry:
                         Method.GET: Handler.zaimu.getFunds,
                         Method.POST: Handler.zaimu.postFunds,
                     ],
+                    string.new("/api/health"): [
+                        Method.GET: Handler.healthCheck
+                    ],
                 ]
 
         if let assets = Web.assets {

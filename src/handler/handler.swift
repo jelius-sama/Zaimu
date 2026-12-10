@@ -12,6 +12,7 @@ let Handler = HandlerNamespace(
     auth: AuthHandler,
     assets: StaticAssetsHandler,
     zaimu: ZaimuHandler,
+    healthCheck: health_check,
 )
 
 func init_handler() {

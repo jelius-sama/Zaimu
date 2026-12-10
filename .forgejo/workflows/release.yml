@@ -1,0 +1,89 @@
+name: Amazon Linux 2023 Release Workflow
+
+on:
+  push:
+    tags:
+      - '*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    container:
+      image: amazonlinux:2023
+
+    steps:
+      - name: Install Dependencies
+        run: |
+          dnf update -y && dnf install -y \
+            glibc-devel \
+            swiftlang \
+            clang \
+            ninja-build \
+            openssl-devel \
+            sqlite-devel \
+            which \
+            jq \
+            rust \
+            nodejs \
+            git \
+            tar
+
+          curl -LO https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64
+          mv tailwindcss-linux-x64 /usr/bin/tailwindcss
+          chmod +x /usr/bin/tailwindcss
+
+      - name: Compile Dependencies
+        run: |
+          dnf remove -y cmake
+          ARCH=$(uname -m)
+          VERSION=4.5.1
+          BASE=https://github.com/Kitware/CMake/releases/download/v${VERSION}
+          curl -LO "${BASE}/cmake-${VERSION}-linux-${ARCH}.sh"
+          curl -LO "${BASE}/cmake-${VERSION}-SHA-256.txt"
+          sha256sum --ignore-missing -c cmake-${VERSION}-SHA-256.txt
+          bash cmake-${VERSION}-linux-${ARCH}.sh --skip-license --prefix=/usr/local
+          rm cmake-${VERSION}-linux-${ARCH}.sh cmake-${VERSION}-SHA-256.txt
+          hash -r
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install the heaviest objects in the universe
+        run: |
+          npm ci --prefix ./lib/web
+
+      - name: Build executable
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -G Ninja
+          cmake --build build
+          mkdir -p release && cp ./build/Zaimu ./release/
+
+      - name: Extract annotated tag message
+        id: tag_info
+        run: |
+          TAG="${{ forgejo.ref_name }}"
+          TITLE="$TAG"
+          : > /tmp/release-notes.md
+
+          # Only annotated tags carry a message; lightweight tags point straight at a commit
+          if [ "$(git cat-file -t "refs/tags/$TAG")" = "tag" ]; then
+            SUBJECT=$(git for-each-ref "refs/tags/$TAG" --format='%(contents:subject)')
+            [ -n "$SUBJECT" ] && TITLE="$SUBJECT"
+            git for-each-ref "refs/tags/$TAG" --format='%(contents:body)' > /tmp/release-notes.md
+          fi
+
+          echo "title=$TITLE" >> "$FORGEJO_OUTPUT"
+
+      - name: Create Forgejo release and upload executable
+        uses: actions/forgejo-release@v2.13.4
+        with:
+          direction: upload
+          tag: ${{ forgejo.ref_name }}
+          title: ${{ steps.tag_info.outputs.title }}
+          release-notes-file: /tmp/release-notes.md
+          release-dir: release
+          token: ${{ forge.token }}

@@ -117,7 +117,7 @@ private func registerScheduledTasks() {
         Server.udsStart(cwd + "/uds/zaimu.sock", handleUDS)
     }
 
-    Server.start("0.0.0.0", 8080, handleRequest)
+    Server.start("0.0.0.0", 5500, handleRequest)
 
     logInfo("Cleaning up server state, opened connections, etc...")
     destroyRouteRegistry()
