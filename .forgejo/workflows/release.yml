@@ -66,6 +66,9 @@ jobs:
         id: tag_info
         run: |
           TAG="${{ forgejo.ref_name }}"
+          echo "TAG=$TAG"
+          echo "TYPE=$(git cat-file -t "refs/tags/$TAG" || true)"
+
           TITLE="$TAG"
           BODY=""
 
@@ -74,6 +77,11 @@ jobs:
             [ -n "$SUBJECT" ] && TITLE="$SUBJECT"
             BODY=$(git for-each-ref "refs/tags/$TAG" --format='%(contents:body)')
           fi
+
+          echo "TITLE=$TITLE"
+          echo "BODY<<---"
+          printf '%s\n' "$BODY"
+          echo "---"
 
           echo "title=$TITLE" >> "$FORGEJO_OUTPUT"
           {
@@ -91,3 +99,4 @@ jobs:
           release-notes: ${{ steps.tag_info.outputs.notes }}
           release-dir: release
           token: ${{ forge.token }}
+          verbose: true
