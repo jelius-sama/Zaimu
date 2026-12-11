@@ -1,3 +1,6 @@
 [submodule "lib/cutil"]
 	path = lib/cutil
 	url = https://git.jelius.dev/jelius-sama/libcutil.git
+[submodule "lib/sqlite"]
+	path = lib/sqlite
+	url = https://github.com/sqlite/sqlite.git

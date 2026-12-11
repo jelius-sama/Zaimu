@@ -21,7 +21,6 @@ jobs:
             clang \
             ninja-build \
             openssl-devel \
-            sqlite-devel \
             which \
             jq \
             rust \
