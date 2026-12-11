@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
 
 cmake_minimum_required(VERSION 3.29)
-project(Zaimu VERSION 2.0.1 LANGUAGES Swift C)
+project(Zaimu VERSION 2.0.2 LANGUAGES Swift C)
 
 set(TARGET_NAME "Zaimu")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

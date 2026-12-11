@@ -596,7 +596,6 @@ extension Ingest {
                         let amountMinor = alert.pointee.amount_paise
                         let timestamp = alert.pointee.timestamp
                         let txId = trimASCII(String.into(alert.pointee.transaction_id))
-                        EmailParser.UPI.destroy(alert)
 
                         let tx = IngestTransaction(
                             occurredAtISO: nil,
@@ -618,6 +617,7 @@ extension Ingest {
                             fingerprint: fingerprint,
                             rawPayload: rawPayload
                         )
+                        EmailParser.UPI.destroy(alert)
 
                     default:
                         logError("this state shouldn't be possible")
