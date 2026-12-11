@@ -81,17 +81,19 @@ Install the required system packages and toolchains (Fedora example):
 
 ```bash
 sudo dnf install -y \
-    glibc-devel \
-    swift-lang \
-    swift-lang-static \
-    clang \
-    lld \
-    cmake \
-    ninja-build \
-    openssl-devel \
-    jq \
-    rust \
-    nodejs
+            glibc-devel \
+            swiftlang \
+            clang \
+            ninja-build \
+            openssl-devel \
+            which \
+            jq \
+            rust \
+            nodejs \
+            git \
+            tar \
+            cmake \
+            tcl
 ```
 
 Install the standalone Tailwind CSS CLI binary into your `$PATH`:
