@@ -44,23 +44,15 @@ private func configureDatabase(_ db: OpaquePointer) {
         logOk("SQLite version: \(Swift.String(cString: versionPtr))")
     }
 
-    let baseDir: Swift.String
-    if Zaimu.build == Debug {
-        baseDir = resolveWorkingDirectory()
-    } else {
-        baseDir = Swift.String(cString: Zaimu.dataDir)
-    }
-
-    let dbDir: Swift.String
-    if baseDir.hasSuffix("/") {
-        dbDir = "\(baseDir)db"
-    } else {
-        dbDir = "\(baseDir)/db"
-    }
-
-    ensureDirectoryExists(dbDir)
-
+    let baseDir: Swift.String = Swift.String(cString: Zaimu.dataDir)
+    let dbDir: Swift.String =
+        if baseDir.hasSuffix("/") {
+            "\(baseDir)db"
+        } else {
+            "\(baseDir)/db"
+        }
     let dbPath = "\(dbDir)/zaimu.sqlite"
+    ensureDirectoryExists(dbDir)
 
     var db: Optional<OpaquePointer> = nil
     let openResult = sqlite3_open(dbPath, &db)

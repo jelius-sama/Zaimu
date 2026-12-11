@@ -20,8 +20,7 @@ internal var HandleRegistry:
             Dictionary<String, Dictionary<Method, (Optional<UnsafeMutableRawPointer>) -> Result>> =
                 [
                     string.new("/"): [
-                        Method.GET: Handler.web.home,
-                        Method.POST: TestHandler.post,
+                        Method.GET: Handler.web.home
                     ],
                     string.new("/api/months"): [
                         Method.GET: Handler.zaimu.getMonths
@@ -86,11 +85,6 @@ internal var DynamicHandleRegistry: Array<DynamicRouteHandle> = {
     isDynamicRegistryInitialized = true
 
     return [
-        DynamicRouteHandle(
-            Path: string.new("/api/{test}/handler"),
-            Method: [
-                Method.GET: TestHandler.get
-            ]),
         DynamicRouteHandle(
             Path: string.new("/api/transactions/{id}"),
             Method: [

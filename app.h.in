@@ -31,7 +31,11 @@ static const ZaimuApp Zaimu = {
         .minor = ZAIMU_VERSION_MINOR,
         .patch = ZAIMU_VERSION_PATCH,
     },
+#if ZAIMU_IS_DEBUG == 1
+    .dataDir = "@CMAKE_CURRENT_BINARY_DIR@/runtime",
+#else
     .dataDir = "/srv/dev.jelius.zaimu",
+#endif
     .build = ZAIMU_IS_DEBUG,
 };
 

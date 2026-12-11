@@ -26,6 +26,7 @@ configure_file(
     "${CMAKE_CURRENT_BINARY_DIR}/include/app.h"
     @ONLY
 )
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/runtime")
 
 # C Utilities library
 add_subdirectory(lib/cutil EXCLUDE_FROM_ALL)
@@ -80,11 +81,6 @@ add_executable(${TARGET_NAME}
     src/logger.swift
     src/handler/handler.swift
     src/handler/assets.swift
-    src/handler/test/test.swift
-    src/handler/auth/auth.swift
-    src/handler/auth/signin.swift
-    src/handler/auth/pow.swift
-    src/handler/auth/otp.swift
     src/handler/web/web.swift
     src/handler/zaimu/get_months.swift
     src/handler/health.swift

@@ -562,6 +562,9 @@ func logError<each T: Loggable>(_ items: repeat each T, file: String = #fileID, 
     log(.error, repeat each items, file: file, line: line)
 }
 
-func logFatal<each T: Loggable>(_ items: repeat each T, file: String = #fileID, line: Int = #line) {
+func logFatal<each T: Loggable>(_ items: repeat each T, file: String = #fileID, line: Int = #line)
+    -> Never
+{
     log(.fatal, repeat each items, file: file, line: line)
+    abort()
 }
