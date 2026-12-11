@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
 
 cmake_minimum_required(VERSION 3.29)
-project(Zaimu VERSION 2.0.0 LANGUAGES Swift C)
+project(Zaimu VERSION 2.0.1 LANGUAGES Swift C)
 
 set(TARGET_NAME "Zaimu")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -10,10 +10,24 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+set(INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/include")
+
+set(SQLITE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/sqlite")
+set(SQLITE_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/sqlite")
+set(SQLITE_SOURCE "${SQLITE_BUILD_DIR}/sqlite3.c")
+set(SQLITE_GEN_HEADER "${SQLITE_BUILD_DIR}/sqlite3.h")
+set(SQLITE_HEADER "${INCLUDE_DIR}/sqlite3.h")
+
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
 find_program(RUSTC_EXECUTABLE rustc REQUIRED)
 find_program(MAKE_EXECUTABLE make REQUIRED)
+find_program(TCLSH_EXECUTABLE tclsh REQUIRED)
+
+if(NOT EXISTS "${SQLITE_SRC_DIR}/configure")
+    message(FATAL_ERROR "lib/sqlite/configure not found. Run: git submodule update --init lib/sqlite")
+endif()
+file(MAKE_DIRECTORY "${SQLITE_BUILD_DIR}")
 
 if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$")
     set(ZAIMU_IS_DEBUG 0)
@@ -59,6 +73,34 @@ set_target_properties(web_bundler PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${WEB_DIR}"
 )
 add_dependencies(web_bundler web_bundler_build)
+
+add_custom_command(
+    OUTPUT "${SQLITE_BUILD_DIR}/Makefile"
+    COMMAND sh "${SQLITE_SRC_DIR}/configure" --disable-shared
+    WORKING_DIRECTORY "${SQLITE_BUILD_DIR}"
+    DEPENDS "${SQLITE_SRC_DIR}/configure"
+    COMMENT "Configuring SQLite"
+    VERBATIM
+)
+add_custom_command(
+    OUTPUT "${SQLITE_SOURCE}" "${SQLITE_GEN_HEADER}"
+    COMMAND "${MAKE_EXECUTABLE}" sqlite3.c sqlite3.h
+    WORKING_DIRECTORY "${SQLITE_BUILD_DIR}"
+    DEPENDS "${SQLITE_BUILD_DIR}/Makefile"
+    COMMENT "Generating SQLite amalgamation"
+    VERBATIM
+)
+add_custom_command(
+    OUTPUT "${SQLITE_HEADER}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${INCLUDE_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${SQLITE_GEN_HEADER}" "${SQLITE_HEADER}"
+    DEPENDS "${SQLITE_GEN_HEADER}"
+    COMMENT "Copying sqlite3.h to ${INCLUDE_DIR}"
+    VERBATIM
+)
+add_custom_target(sqlite_amalgamation DEPENDS "${SQLITE_SOURCE}" "${SQLITE_HEADER}")
+add_library(sqlite3 STATIC "${SQLITE_SOURCE}")
+add_dependencies(sqlite3 sqlite_amalgamation)
 
 # Main Executable
 file(GLOB_RECURSE JasonSources CONFIGURE_DEPENDS "lib/Jason/*.swift")
@@ -131,7 +173,7 @@ find_library(SWIFT_UNICODE_TABLES
     REQUIRED
 )
 
-# FIXME refer to line number 118, delete this block
+# FIXME refer to line number 186, delete this block
 find_library(SWIFT_REGEX_PARSER
     NAMES libswift_RegexParser.a
     PATHS
@@ -146,7 +188,7 @@ find_library(SWIFT_REGEX_PARSER
 
 # Single source of truth for flags shared between swiftc and SourceKit-LSP
 set(SWIFT_SHARED_FLAGS
-    # "-enable-experimental-feature" "Embedded"     # FIXME refer to line number 118, uncomment this line
+    # "-enable-experimental-feature" "Embedded"     # FIXME refer to line number 186, uncomment this line
     "-index-store-path" "${CMAKE_CURRENT_BINARY_DIR}/.index"
     "-import-objc-header" "${CMAKE_CURRENT_BINARY_DIR}/include/app.h"
     "-Xcc" "-D_GNU_SOURCE"
@@ -156,19 +198,29 @@ set(SWIFT_SHARED_FLAGS
 )
 string(JOIN " " SWIFT_SHARED_FLAGS_SHELL ${SWIFT_SHARED_FLAGS})
 
+target_compile_definitions(sqlite3 PRIVATE
+    SQLITE_THREADSAFE=1
+    SQLITE_DQS=0
+    SQLITE_DEFAULT_FOREIGN_KEYS=1
+    SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_OMIT_LOAD_EXTENSION
+)
+target_link_libraries(sqlite3 PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+
 target_compile_options(${TARGET_NAME} PRIVATE
     "$<$<COMPILE_LANGUAGE:Swift>:-parse-as-library>"
-    # "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"                                   # FIXME refer to line number 118, uncomment this line
-    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone;-wmo>"     # FIXME refer to line number 118, delete this line
+    # "$<$<COMPILE_LANGUAGE:Swift>:-wmo>"                                   # FIXME refer to line number 186, uncomment this line
+    "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone;-wmo>"     # FIXME refer to line number 186, delete this line
     "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Release>>>:-g>"       # Debug or RelWithDebInfo build
     "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:-O>"         # Release or RelWithDebInfo build
-    # "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"        # Release build # FIXME refer to line number 118, uncomment this line
+    # "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Release>>:-gnone>"        # Release build # FIXME refer to line number 186, uncomment this line
     "$<$<COMPILE_LANGUAGE:Swift>:SHELL:${SWIFT_SHARED_FLAGS_SHELL}>"
 )
 
 target_link_options(${TARGET_NAME} PRIVATE
-    # "SHELL:-enable-experimental-feature Embedded"     # FIXME refer to line number 118, uncomment this line
-    -static-stdlib                                      # FIXME refer to line number 118, delete this line
+    # "SHELL:-enable-experimental-feature Embedded"     # FIXME refer to line number 186, uncomment this line
+    -static-stdlib                                      # FIXME refer to line number 186, delete this line
     -use-ld=lld
     "SHELL:$<$<CONFIG:Release>:-Xlinker --gc-sections>"
     "SHELL:$<$<CONFIG:Release>:-Xlinker -s>"
@@ -176,13 +228,14 @@ target_link_options(${TARGET_NAME} PRIVATE
 
 target_link_libraries(${TARGET_NAME} PRIVATE
     cutil
+    sqlite3
     OpenSSL::SSL
     OpenSSL::Crypto
     web_bundler
     Threads::Threads
     ${CMAKE_DL_LIBS}
-    ${SWIFT_REGEX_PARSER}                               # FIXME refer to line number 118, delete this line
-    # ${SWIFT_UNICODE_TABLES}                           # FIXME refer to line number 118, uncomment this line
+    ${SWIFT_REGEX_PARSER}                               # FIXME refer to line number 186, delete this line
+    # ${SWIFT_UNICODE_TABLES}                           # FIXME refer to line number 186, uncomment this line
     m
 )
 

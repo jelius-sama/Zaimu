@@ -38,8 +38,7 @@ module Util {
     export *
 }
 
-module SQLite [system] {
+module SQLite {
     header "@CMAKE_CURRENT_SOURCE_DIR@/src/database/database.h"
-    link "sqlite3"
     export *
 }

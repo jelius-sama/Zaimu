@@ -9,7 +9,7 @@
 // IWYU pragma: begin_exports
 #include "migration/index.h"
 // IWYU pragma: end_exports
-#include <sqlite3.h>
+#include "sqlite3.h"
 
 typedef struct {
     void (*open)(void);

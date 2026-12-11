@@ -26,7 +26,8 @@ jobs:
             rust \
             nodejs \
             git \
-            tar
+            tar \
+            tcl
 
           curl -LO https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64
           mv tailwindcss-linux-x64 /usr/bin/tailwindcss
