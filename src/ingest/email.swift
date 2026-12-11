@@ -610,8 +610,8 @@ extension Ingest {
                             // famapp does not really have detail description going for it
                             // it is a predictable string so it is fine to hardcode it
                             description: alert.pointee.type == UPI_RECEIVED
-                                ? "You have successfully received ₹\(alert.pointee.amount) from \(alert.pointee.merchant)"
-                                : "You have successfully paid ₹\(alert.pointee.amount) to \(alert.pointee.merchant)"
+                                ? "You have successfully received ₹\(String.into(alert.pointee.amount)) from \(String.into(alert.pointee.merchant))"
+                                : "You have successfully paid ₹\(String.into(alert.pointee.amount)) to \(String.into(alert.pointee.merchant))"
                         )
                         inserted = insertToDatabase(
                             tx,
