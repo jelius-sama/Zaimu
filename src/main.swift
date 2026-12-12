@@ -147,7 +147,7 @@ private func registerScheduledTasks() {
         Server.udsStart(base, handleUDS)
     }
 
-    Server.start("0.0.0.0", 5500, handleRequest)
+    Server.start("127.0.0.1", 5500, handleRequest)
 
     logInfo("Cleaning up server state, opened connections, etc...")
     destroyRouteRegistry()
