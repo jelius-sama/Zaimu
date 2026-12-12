@@ -51,6 +51,10 @@ internal var HandleRegistry:
                     string.new("/api/health"): [
                         Method.GET: Handler.healthCheck
                     ],
+                    string.new("/api/recurring"): [
+                        Method.GET: Handler.zaimu.getRecurringRules,
+                        Method.POST: Handler.zaimu.postRecurringRules,
+                    ],
                 ]
 
         if let assets = Web.assets {
@@ -107,6 +111,13 @@ internal var DynamicHandleRegistry: Array<DynamicRouteHandle> = {
             Method: [
                 Method.PUT: Handler.zaimu.putFunds,
                 Method.DELETE: Handler.zaimu.deleteFunds,
+            ]),
+        DynamicRouteHandle(
+            Path: string.new("/api/recurring/{id}"),
+            Method: [
+                Method.GET: Handler.zaimu.getRecurringRule,
+                Method.PATCH: Handler.zaimu.patchRecurringRules,
+                Method.DELETE: Handler.zaimu.deleteRecurringRules,
             ]),
     ]
 }()

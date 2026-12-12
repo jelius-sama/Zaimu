@@ -9,7 +9,9 @@ import { toast } from "solid-sonner";
 import { Button } from "../components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/card";
 import { Field, FormFooter } from "../components/finance-ui";
+import { errMsg, num, toMinor, dayKey } from "../utils";
 import { Input } from "../components/input";
+import { RecurringDrawer } from "../components/recurring-drawer";
 import { Skeleton } from "../components/skeleton";
 import {
     dayLabel,
@@ -23,7 +25,6 @@ import {
     type TxSort,
 } from "../finance";
 import { createTransaction, fetchTransactionFeed, patchTransaction, SORTS } from "../transactions";
-import { dayKey, errMsg, num, toMinor } from "../utils";
 import {
     Select,
     SelectContent,
@@ -32,11 +33,9 @@ import {
     SelectTrigger,
     SelectValue
 } from "../components/select";
+import { Textarea } from "../components/textarea";
 
-const METHODS: Method[] = ["UPI", "CARD", "NETBANKING", "NEFT", "IMPS", "ATM", "WALLET", "CASH", "OTHER"];
-
-const TEXTAREA_CLS =
-    "min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export const METHODS: Method[] = ["UPI", "CARD", "NETBANKING", "NEFT", "IMPS", "ATM", "WALLET", "CASH", "OTHER"];
 
 /* ------------------------------ Helpers ------------------------------ */
 
@@ -189,7 +188,7 @@ function TxForm(props: {
                                 itemToLabel={(option) => option.label}
                                 itemToValue={(option) => option.value}
                             >
-                                <SelectTrigger aria-label="Type">
+                                <SelectTrigger aria-label="Select type">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -221,7 +220,7 @@ function TxForm(props: {
                                 itemToLabel={(option) => option.label}
                                 itemToValue={(option) => option.value}
                             >
-                                <SelectTrigger aria-label="Method">
+                                <SelectTrigger aria-label="Select method">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -246,7 +245,7 @@ function TxForm(props: {
                         <Input value={tags()} onInput={(e) => setTags(e.currentTarget.value)} placeholder="subscription, work" />
                     </Field>
                     <Field label="Description" class="sm:col-span-2">
-                        <textarea class={TEXTAREA_CLS} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+                        <Textarea class="w-full" value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
                     </Field>
 
                     <div class="sm:col-span-2">
@@ -460,9 +459,13 @@ export default function TransactionsPage() {
                         Add manual entries and tidy up titles, categories, descriptions and tags.
                     </p>
                 </div>
-                <Button onClick={() => setForm({})}>
-                    <PlusIcon /> Add transaction
-                </Button>
+                <div class="flex flex-wrap gap-2">
+                    {/* A rule that books transactions changes the feed, so reload it */}
+                    <RecurringDrawer onBooked={restart} />
+                    <Button onClick={() => setForm({})}>
+                        <PlusIcon /> Add transaction
+                    </Button>
+                </div>
             </div>
 
             <datalist id="tx-categories">

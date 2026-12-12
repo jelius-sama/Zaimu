@@ -27,6 +27,11 @@ typedef struct {
     Result (*putFunds)(void *);
     Result (*deleteFunds)(void *);
     Result (*debitRecurringMandates)(void);
+    Result (*getRecurringRules)(void *);
+    Result (*getRecurringRule)(void *);
+    Result (*postRecurringRules)(void *);
+    Result (*patchRecurringRules)(void *);
+    Result (*deleteRecurringRules)(void *);
 } ZaimuHandlerNamespace;
 
 #endif // ZAIMU_HANDLER_H_

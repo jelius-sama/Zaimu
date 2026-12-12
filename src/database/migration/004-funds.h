@@ -6,6 +6,11 @@
 #ifndef FUND_MIGRATION_004_
 #define FUND_MIGRATION_004_
 
+// This migration makes it so that any unused funds from previous months are carries over
+// as surplus to the current month so that I can use those money (more more fun), deficits
+// are currently not carries over. Funds are just for hygene, it is not indicative of
+// actual balance and purchasing power, if I spent more than what the funds expect me to
+// be spending, so be it, it will just reset to 0 the next month.
 static const char *FUND_MIGRATION_004 =
     "BEGIN;\n"
 

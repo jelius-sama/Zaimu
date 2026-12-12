@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
 
 cmake_minimum_required(VERSION 3.29)
-project(Zaimu VERSION 2.0.2 LANGUAGES Swift C)
+project(Zaimu VERSION 2.1.0 LANGUAGES Swift C)
 
 set(TARGET_NAME "Zaimu")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -139,6 +139,7 @@ add_executable(${TARGET_NAME}
     src/handler/zaimu/put_funds.swift
     src/handler/zaimu/delete_funds.swift
     src/handler/zaimu/zaimu.swift
+    src/handler/zaimu/recurring.swift
     src/handler/zaimu/recurring_schedular.swift
     src/util/json.swift
     src/util/helpers.swift
