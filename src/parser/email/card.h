@@ -26,12 +26,12 @@ typedef struct {
     // On success the Result holds a heap TransactionAlert* (result.unwrap_ptr).
     Result (*parse)(const String raw);
     void (*destroy)(TransactionAlert *alert);
-} NetBankingEmailParserNamespace;
+} CardTxEmailParserNamespace;
 
 Result sbi_alert_parse(const String raw);
 void sbi_alert_destroy(TransactionAlert *alert);
 
-#define NET_BANKING_PARSER_INIT                                                \
+#define CARD_TRANSACTION_PARSER_INIT                                           \
     {.parse = sbi_alert_parse, .destroy = sbi_alert_destroy}
 
 #endif // NET_BANKING_PARSER_H_

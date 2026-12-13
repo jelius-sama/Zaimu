@@ -114,7 +114,7 @@ add_executable(${TARGET_NAME}
     src/router.swift
     src/routes.swift
     src/parser/path_param.c
-    src/parser/email/net_banking.c
+    src/parser/email/card.c
     src/parser/email/mime.c
     src/parser/email/upi.c
     src/parser/parser.c

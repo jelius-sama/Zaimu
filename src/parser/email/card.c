@@ -3,8 +3,8 @@
  * Copyright (C) 2026 Jelius Basumatary <personal@jelius.dev>
  */
 
+#include "card.h"
 #include "mime.h"
-#include "net_banking.h"
 #include <ctype.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -13,7 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-const NetBankingEmailParserNamespace NetBankingParser = NET_BANKING_PARSER_INIT;
+const CardTxEmailParserNamespace NetBankingParser =
+    CARD_TRANSACTION_PARSER_INIT;
 
 typedef struct {
     const char *id;    // HTML id attribute to look for

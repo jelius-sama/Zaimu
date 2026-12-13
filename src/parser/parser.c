@@ -6,6 +6,6 @@
 #include "parser.h"
 
 const EmailParserNamespace EmailParser = {
-    .NetBanking = NET_BANKING_PARSER_INIT,
-    .UPI = UPI_PARSER_INIT,
+    .CardTx = CARD_TRANSACTION_PARSER_INIT,
+    .UPITx = UPI_TRANSACTION_PARSER_INIT,
 };

@@ -532,9 +532,9 @@ extension Ingest {
 
             switch type {
             case UDS_IDENT_SBI_NETBANKING_EML:
-                parse_res = EmailParser.NetBanking.parse(eml)
+                parse_res = EmailParser.CardTx.parse(eml)
             case UDS_IDENT_FAMAPP_EML:
-                parse_res = EmailParser.UPI.parse(eml)
+                parse_res = EmailParser.UPITx.parse(eml)
 
             default:
                 return UDS_STATUS_IGNORED
@@ -555,7 +555,7 @@ extension Ingest {
                         let txType = String.into(alert.pointee.transaction_type)
                         let channel = String.into(alert.pointee.channel)
                         let message = trimASCII(String.into(alert.pointee.message))
-                        EmailParser.NetBanking.destroy(alert)
+                        EmailParser.CardTx.destroy(alert)
 
                         if let amountMinor = parseRupeesToPaise(amountStr) {
                             let merchant =
@@ -617,7 +617,7 @@ extension Ingest {
                             fingerprint: fingerprint,
                             rawPayload: rawPayload
                         )
-                        EmailParser.UPI.destroy(alert)
+                        EmailParser.UPITx.destroy(alert)
 
                     default:
                         logError("this state shouldn't be possible")

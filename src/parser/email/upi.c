@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-const UPIEmailParserNamespace FamAppParser = UPI_PARSER_INIT;
+const UPITxEmailParserNamespace FamAppParser = UPI_TRANSACTION_PARSER_INIT;
 
 #define LIT(s) (s), (sizeof(s) - 1)
 #define AMOUNT_TEXT_CAP 32 // at most 15 digits + '.' + 2 digits + NUL

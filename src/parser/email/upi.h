@@ -33,13 +33,14 @@ typedef struct {
     // part. On success the Result holds a heap FamAppTransaction*.
     Result (*parse)(const String raw);
     void (*destroy)(UPITransaction *tx);
-} UPIEmailParserNamespace;
+} UPITxEmailParserNamespace;
 
 Result famapp_parse(const String raw);
 void famapp_destroy(UPITransaction *tx);
 
-#define UPI_PARSER_INIT {.parse = famapp_parse, .destroy = famapp_destroy}
+#define UPI_TRANSACTION_PARSER_INIT                                            \
+    {.parse = famapp_parse, .destroy = famapp_destroy}
 
-extern const UPIEmailParserNamespace UPIParser;
+extern const UPITxEmailParserNamespace UPIParser;
 
 #endif // UPI_H_
