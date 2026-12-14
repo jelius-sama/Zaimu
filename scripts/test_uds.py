@@ -13,7 +13,7 @@ UDS_PROTOCOL_VERSION = 1
 UDS_DOMAIN_INGEST = 1
 
 UDS_IDENT_FAMAPP_EML = 1
-UDS_IDENT_SBI_NETBANKING_EML = 2
+UDS_IDENT_SBI_CARD_EML = 2
 
 STATUS_NAMES = {
     0: "UDS_STATUS_OK",
@@ -68,7 +68,7 @@ def main() -> None:
 
     test_cases = [
         (args.upi_eml, UDS_IDENT_FAMAPP_EML),
-        (args.netbanking_eml, UDS_IDENT_SBI_NETBANKING_EML),
+        (args.netbanking_eml, UDS_IDENT_SBI_CARD_EML),
     ]
 
     for eml_path, ident in test_cases:

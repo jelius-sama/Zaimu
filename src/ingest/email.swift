@@ -531,7 +531,7 @@ extension Ingest {
             var parse_res: Result
 
             switch type {
-            case UDS_IDENT_SBI_NETBANKING_EML:
+            case UDS_IDENT_SBI_CARD_EML:
                 parse_res = EmailParser.CardTx.parse(eml)
             case UDS_IDENT_FAMAPP_EML:
                 parse_res = EmailParser.UPITx.parse(eml)
@@ -545,7 +545,7 @@ extension Ingest {
 
                 if let raw = result.unwrap_ptr(&parse_res) {
                     switch type {
-                    case UDS_IDENT_SBI_NETBANKING_EML:
+                    case UDS_IDENT_SBI_CARD_EML:
                         let alert = raw.assumingMemoryBound(to: TransactionAlert.self)
                         let owner = trimASCII(String.into(alert.pointee.terminal_owner))
                         let termId = trimASCII(String.into(alert.pointee.terminal_id))
@@ -650,6 +650,6 @@ extension Ingest {
     }
 
     static func ingestSBINetBanking(_ emlBuffer: UnsafeBufferPointer<Swift.UInt8>) -> UdsStatus {
-        return handleEmailIngestion(emlBuffer, UDS_IDENT_SBI_NETBANKING_EML)
+        return handleEmailIngestion(emlBuffer, UDS_IDENT_SBI_CARD_EML)
     }
 }

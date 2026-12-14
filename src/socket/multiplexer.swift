@@ -13,7 +13,7 @@ public func udpMultiplexer(identifier: Swift.UInt16, emlBuffer: UnsafeBufferPoin
         logInfo("Zaimu UDS Request @ FamApp Ingest Event")
         return Ingest.ingestFamApp(emlBuffer)
 
-    case UDS_IDENT_SBI_NETBANKING_EML.rawValue:
+    case UDS_IDENT_SBI_CARD_EML.rawValue:
         logInfo("Zaimu UDS Request @ SBI NetBanking Event")
         return Ingest.ingestSBINetBanking(emlBuffer)
 
