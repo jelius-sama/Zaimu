@@ -9,3 +9,7 @@ const EmailParserNamespace EmailParser = {
     .CardTx = CARD_TRANSACTION_PARSER_INIT,
     .UPITx = UPI_TRANSACTION_PARSER_INIT,
 };
+
+const StatementParserNamespace StatementParser = {
+    .sbiXlsxParser = NULL,
+};

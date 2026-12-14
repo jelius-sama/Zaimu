@@ -10,4 +10,5 @@ let migrations: Array<UnsafePointer<CChar>> = [
     FUND_MIGRATION_002,
     ZERODHA_MIGRATION_003,
     FUND_MIGRATION_004,
+    ADMINISTRATOR_MIGRATION_005,
 ]

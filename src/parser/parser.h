@@ -8,6 +8,7 @@
 
 #include "cutil.h"
 #include "email.h"
+#include "statement.h"
 
 Result parse_dynamic_path(String, String);
 
@@ -26,6 +27,7 @@ void path_param_destroy(void *);
 // TODO: Update name and make PathParamParserNamespace and PathParamParser
 extern const PathParamNamespace PathParam;
 extern const EmailParserNamespace EmailParser;
+extern const StatementParserNamespace StatementParser;
 
 typedef struct {
     bool (*matchWildcard)(String, String);

@@ -11,6 +11,7 @@
 #include "002-funds.h"
 #include "003-zerodha.h"
 #include "004-funds.h"
+#include "005-administrator.h"
 // IWYU pragma: end_exports
 
 #endif // MIGRATION_INDEX_H_
