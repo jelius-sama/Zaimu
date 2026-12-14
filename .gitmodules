@@ -4,3 +4,6 @@
 [submodule "lib/sqlite"]
 	path = lib/sqlite
 	url = https://github.com/sqlite/sqlite.git
+[submodule "lib/miniz"]
+	path = lib/miniz
+	url = https://git.jelius.dev/jelius-sama/miniz.git

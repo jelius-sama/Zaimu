@@ -46,6 +46,31 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/runtime")
 add_subdirectory(lib/cutil EXCLUDE_FROM_ALL)
 set(CUTIL_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/lib/cutil/include")
 
+# Miniz to assist with encrypted .xlsx parsing
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(BUILD_FUZZERS OFF CACHE BOOL "" FORCE)
+set(INSTALL_PROJECT OFF CACHE BOOL "" FORCE)
+add_subdirectory(lib/miniz EXCLUDE_FROM_ALL)
+set(MINIZ_HEADERS
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/miniz/miniz.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/miniz/miniz_common.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/miniz/miniz_tdef.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/miniz/miniz_tinfl.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/miniz/miniz_zip.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/miniz/miniz_export.h"
+)
+add_custom_command(
+    OUTPUT "${INCLUDE_DIR}/miniz.h"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${INCLUDE_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${MINIZ_HEADERS} "${INCLUDE_DIR}"
+    DEPENDS ${MINIZ_HEADERS}
+    COMMENT "Copying miniz headers to ${INCLUDE_DIR}"
+    VERBATIM
+)
+add_custom_target(miniz_header DEPENDS "${INCLUDE_DIR}/miniz.h")
+add_dependencies(miniz miniz_header)
+
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/module.modulemap.in"
     "${CMAKE_CURRENT_BINARY_DIR}/module.modulemap"
@@ -229,6 +254,7 @@ target_link_options(${TARGET_NAME} PRIVATE
 
 target_link_libraries(${TARGET_NAME} PRIVATE
     cutil
+    miniz
     sqlite3
     OpenSSL::SSL
     OpenSSL::Crypto

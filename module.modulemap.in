@@ -42,3 +42,8 @@ module SQLite {
     header "@CMAKE_CURRENT_SOURCE_DIR@/src/database/database.h"
     export *
 }
+
+module Miniz {
+    header "@CMAKE_CURRENT_BINARY_DIR@/include/miniz.h"
+    export *
+}
