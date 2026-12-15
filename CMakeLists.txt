@@ -142,6 +142,9 @@ add_executable(${TARGET_NAME}
     src/parser/email/card.c
     src/parser/email/mime.c
     src/parser/email/upi.c
+    src/parser/statement/sbi_statement.c
+    src/parser/common.c
+    src/parser/statement/xlsx_sheet.c
     src/parser/parser.c
     src/parser/wildcard_path.swift
     src/shim.swift

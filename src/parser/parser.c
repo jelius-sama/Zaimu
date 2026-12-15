@@ -11,5 +11,5 @@ const EmailParserNamespace EmailParser = {
 };
 
 const StatementParserNamespace StatementParser = {
-    .sbiXlsxParser = NULL,
+    .sbiStatementParser = SBI_STATEMENT_PARSER_INIT,
 };
